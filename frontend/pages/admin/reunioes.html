@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reuni&otilde;es - Edif&iacute;cio Ativo</title>
+  <link rel="stylesheet" href="../../css/variables.css">
+  <link rel="stylesheet" href="../../css/main.css">
+  <link rel="stylesheet" href="../../css/components.css">
+  <link rel="stylesheet" href="../../css/responsive.css">
+</head>
+<body>
+  <div class="app-layout">
+    <div class="app-main">
+      <header class="app-header">
+        <button class="btn-mobile-menu" id="btn-mobile-menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <h2>Reuni&otilde;es</h2><div class="header-actions"></div>
+      </header>
+      <main class="app-content">
+        <div class="page-header">
+          <h2>Gerir Reuni&otilde;es</h2>
+          <div class="flex items-center gap-1">
+            <select id="select-condominio" class="form-control" onchange="carregar()"><option value="">Seleccione</option></select>
+            <button class="btn btn-primary" onclick="abrirModalCriar()" id="btn-nova" disabled>+ Nova Reuni&atilde;o</button>
+          </div>
+        </div>
+        <div id="lista-reunioes"><div class="empty-state"><h3>Seleccione um condom&iacute;nio.</h3></div></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal Criar/Editar -->
+  <div class="modal-overlay" id="modal-criar">
+    <div class="modal" style="max-width:640px">
+      <div class="modal-header"><h3 id="modal-titulo">Nova Reuni&atilde;o</h3><button class="modal-close" onclick="utils.closeModal('modal-criar')">&times;</button></div>
+      <div class="modal-body">
+        <form id="form-reuniao"><input type="hidden" id="edit-id">
+          <div class="form-group"><label>T&iacute;tulo</label><input type="text" id="titulo" class="form-control" placeholder="Ex: Assembleia Geral Ordin&aacute;ria 2026" required></div>
+          <div class="form-row">
+            <div class="form-group"><label>Data e hora</label><input type="datetime-local" id="data_reuniao" class="form-control" required></div>
+            <div class="form-group"><label>Local</label><input type="text" id="local" class="form-control" placeholder="Ex: Sal&atilde;o do condom&iacute;nio" required></div>
+          </div>
+          <div class="form-group"><label>Observa&ccedil;&otilde;es</label><textarea id="observacoes" class="form-control" rows="2" placeholder="Informa&ccedil;&otilde;es adicionais (opcional)"></textarea></div>
+
+          <div class="form-group">
+            <label>Ordem de Trabalhos</label>
+            <div id="pontos-container"></div>
+            <button type="button" class="btn btn-outline btn-sm mt-1" onclick="adicionarPonto()">+ Adicionar ponto</button>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="utils.closeModal('modal-criar')">Cancelar</button>
+        <button class="btn btn-primary" onclick="guardar()">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Detalhe / Acta -->
+  <div class="modal-overlay" id="modal-detalhe">
+    <div class="modal" style="max-width:640px">
+      <div class="modal-header"><h3 id="detalhe-titulo"></h3><button class="modal-close" onclick="utils.closeModal('modal-detalhe')">&times;</button></div>
+      <div class="modal-body" id="detalhe-corpo"></div>
+      <div class="modal-footer" id="detalhe-acoes"></div>
+    </div>
+  </div>
+
+  <!-- Modal Registar Acta -->
+  <div class="modal-overlay" id="modal-acta">
+    <div class="modal" style="max-width:640px">
+      <div class="modal-header"><h3>Registar Acta</h3><button class="modal-close" onclick="utils.closeModal('modal-acta')">&times;</button></div>
+      <div class="modal-body">
+        <p class="text-muted" style="margin-bottom:var(--space-lg)">Registe a decis&atilde;o tomada para cada ponto da ordem de trabalhos.</p>
+        <div id="acta-pontos"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="utils.closeModal('modal-acta')">Cancelar</button>
+        <button class="btn btn-success" onclick="submeterActa()">Registar acta e marcar como realizada</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../../js/api.js"></script><script src="../../js/auth.js"></script><script src="../../js/utils.js"></script><script src="../../js/modules/adminSidebar.js"></script>
+  <script>
+    if (!auth.requireAdmin()) throw new Error('Acesso negado');
+    utils.setupSidebar();
+
+    let reuniaoActaId = null;
+
+    async function init() {
+      const conds = await api.get('/condominios');
+      const sel = document.getElementById('select-condominio');
+      sel.innerHTML = '<option value="">Seleccione</option>' + conds.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+      const saved = utils.getCondominioSelecionado();
+      if (saved) { sel.value = saved; carregar(); }
+    }
+
+    async function carregar() {
+      const cid = document.getElementById('select-condominio').value;
+      document.getElementById('btn-nova').disabled = !cid;
+      if (!cid) return;
+      utils.setCondominioSelecionado(cid);
+      try {
+        const reunioes = await api.get(`/reunioes/condominio/${cid}`);
+        const container = document.getElementById('lista-reunioes');
+
+        if (reunioes.length === 0) {
+          container.innerHTML = '<div class="empty-state"><h3>Sem reuni&otilde;es agendadas.</h3></div>';
+          return;
+        }
+
+        container.innerHTML = reunioes.map(r => {
+          const data = new Date(r.data_reuniao);
+          const dataStr = data.toLocaleDateString('pt-PT') + ' \u00e0s ' + data.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+          const estadoBadge = {
+            agendada: '<span class="badge badge-info">Agendada</span>',
+            realizada: '<span class="badge badge-success">Realizada</span>',
+            cancelada: '<span class="badge badge-secondary">Cancelada</span>'
+          }[r.estado];
+          const numPresencas = r.presencas ? r.presencas.length : 0;
+
+          return `
+            <div class="card" style="margin-bottom:var(--space-md)">
+              <div class="card-header">
+                <div>
+                  <h3>${r.titulo}</h3>
+                  <span class="text-muted" style="font-size:var(--font-size-sm)">${dataStr} \u2022 ${r.local} \u2022 ${numPresencas} presen\u00e7a(s) confirmada(s)</span>
+                </div>
+                <div class="flex items-center gap-1">
+                  ${estadoBadge}
+                  <button class="btn btn-outline btn-sm" onclick="verDetalhe(${r.id})">Ver</button>
+                  ${r.estado === 'agendada' ? `
+                    <button class="btn btn-success btn-sm" onclick="abrirModalActa(${r.id})">Registar acta</button>
+                    <button class="btn btn-danger btn-sm" onclick="cancelar(${r.id})">Cancelar</button>
+                  ` : ''}
+                  <button class="btn btn-outline btn-sm" onclick="eliminar(${r.id})" style="color:var(--danger)">Eliminar</button>
+                </div>
+              </div>
+              <div class="card-body" style="padding:var(--space-md) var(--space-lg)">
+                <strong style="font-size:var(--font-size-sm);color:var(--gray-600)">Ordem de trabalhos:</strong>
+                <ol style="margin:var(--space-sm) 0 0 var(--space-lg);font-size:var(--font-size-sm)">
+                  ${r.pontos.map(p => `<li style="margin-bottom:4px">${p.descricao}${p.decisao ? ` <span class="badge badge-success" style="margin-left:4px">Decis\u00e3o registada</span>` : ''}</li>`).join('')}
+                </ol>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (e) { utils.showToast(e.message, 'error'); }
+    }
+
+    // ─── Criar/Editar ──────────────────────────────────────────────────
+
+    let pontosCount = 0;
+
+    function adicionarPonto(valor = '') {
+      pontosCount++;
+      const div = document.createElement('div');
+      div.className = 'flex items-center gap-1';
+      div.style.marginBottom = 'var(--space-sm)';
+      div.id = `ponto-${pontosCount}`;
+      div.innerHTML = `
+        <span class="text-muted" style="font-size:var(--font-size-sm);min-width:24px">${document.querySelectorAll('#pontos-container > div').length + 1}.</span>
+        <input type="text" class="form-control ponto-input" value="${valor}" placeholder="Descreva o ponto..." style="flex:1">
+        <button type="button" class="btn btn-outline btn-sm" onclick="removerPonto('ponto-${pontosCount}')" style="color:var(--danger);padding:var(--space-xs)">&times;</button>
+      `;
+      document.getElementById('pontos-container').appendChild(div);
+    }
+
+    function removerPonto(id) {
+      document.getElementById(id).remove();
+      renumerarPontos();
+    }
+
+    function renumerarPontos() {
+      document.querySelectorAll('#pontos-container > div').forEach((div, i) => {
+        div.querySelector('span').textContent = (i + 1) + '.';
+      });
+    }
+
+    function abrirModalCriar() {
+      document.getElementById('modal-titulo').textContent = 'Nova Reuni\u00e3o';
+      document.getElementById('form-reuniao').reset();
+      document.getElementById('edit-id').value = '';
+      document.getElementById('pontos-container').innerHTML = '';
+      pontosCount = 0;
+      adicionarPonto();
+      adicionarPonto();
+      adicionarPonto();
+      utils.openModal('modal-criar');
+    }
+
+    async function guardar() {
+      const id = document.getElementById('edit-id').value;
+      const pontos = Array.from(document.querySelectorAll('.ponto-input'))
+        .map(i => i.value.trim())
+        .filter(v => v.length > 0);
+
+      if (pontos.length === 0) {
+        utils.showToast('Adicione pelo menos um ponto \u00e0 ordem de trabalhos.', 'error');
+        return;
+      }
+
+      const dados = {
+        condominio_id: parseInt(document.getElementById('select-condominio').value),
+        titulo: document.getElementById('titulo').value,
+        data_reuniao: document.getElementById('data_reuniao').value,
+        local: document.getElementById('local').value,
+        observacoes: document.getElementById('observacoes').value,
+        pontos
+      };
+
+      try {
+        if (id) { await api.put(`/reunioes/${id}`, dados); utils.showToast('Reuni\u00e3o actualizada.'); }
+        else { await api.post('/reunioes', dados); utils.showToast('Reuni\u00e3o agendada.'); }
+        utils.closeModal('modal-criar');
+        carregar();
+      } catch (e) { utils.tratarErro(e); }
+    }
+
+    // ─── Detalhe ───────────────────────────────────────────────────────
+
+    async function verDetalhe(id) {
+      try {
+        const r = await api.get(`/reunioes/${id}`);
+        const data = new Date(r.data_reuniao);
+        document.getElementById('detalhe-titulo').textContent = r.titulo;
+
+        let presencasHTML = '';
+        if (r.presencas && r.presencas.length > 0) {
+          presencasHTML = `<p style="margin-top:var(--space-md)"><strong>Presen\u00e7as confirmadas (${r.presencas.length}):</strong></p>
+            <ul style="margin:var(--space-sm) 0 0 var(--space-lg);font-size:var(--font-size-sm)">
+              ${r.presencas.map(p => `<li>${p.condomino?.nome || 'Cond\u00f3mino'} (${p.condomino?.email || ''})</li>`).join('')}
+            </ul>`;
+        } else {
+          presencasHTML = '<p class="text-muted" style="margin-top:var(--space-md)">Nenhuma presen\u00e7a confirmada.</p>';
+        }
+
+        document.getElementById('detalhe-corpo').innerHTML = `
+          <p><strong>Data:</strong> ${data.toLocaleDateString('pt-PT')} \u00e0s ${data.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}</p>
+          <p><strong>Local:</strong> ${r.local}</p>
+          <p><strong>Estado:</strong> ${r.estado}</p>
+          ${r.observacoes ? `<p><strong>Observa\u00e7\u00f5es:</strong> ${r.observacoes}</p>` : ''}
+          <hr style="margin:var(--space-md) 0;border:none;border-top:1px solid var(--gray-200)">
+          <strong>Ordem de trabalhos:</strong>
+          <ol style="margin:var(--space-sm) 0 0 var(--space-lg)">
+            ${r.pontos.map(p => `
+              <li style="margin-bottom:var(--space-sm)">
+                ${p.descricao}
+                ${p.decisao ? `<br><span style="color:var(--success);font-size:var(--font-size-sm)"><strong>Decis\u00e3o:</strong> ${p.decisao}</span>` : ''}
+              </li>
+            `).join('')}
+          </ol>
+          ${presencasHTML}
+        `;
+        document.getElementById('detalhe-acoes').innerHTML = '<button class="btn btn-outline" onclick="utils.closeModal(\'modal-detalhe\')">Fechar</button>';
+        utils.openModal('modal-detalhe');
+      } catch (e) { utils.showToast(e.message, 'error'); }
+    }
+
+    // ─── Acta ──────────────────────────────────────────────────────────
+
+    async function abrirModalActa(id) {
+      try {
+        const r = await api.get(`/reunioes/${id}`);
+        reuniaoActaId = id;
+        document.getElementById('acta-pontos').innerHTML = r.pontos.map(p => `
+          <div class="form-group" style="background:var(--gray-50);padding:var(--space-md);border-radius:var(--radius-md);margin-bottom:var(--space-sm)">
+            <label style="font-weight:600">${p.numero}. ${p.descricao}</label>
+            <textarea class="form-control decisao-input" data-ponto-id="${p.id}" rows="2" placeholder="Registe a decis\u00e3o tomada...">${p.decisao || ''}</textarea>
+          </div>
+        `).join('');
+        utils.openModal('modal-acta');
+      } catch (e) { utils.showToast(e.message, 'error'); }
+    }
+
+    async function submeterActa() {
+      const decisoes = Array.from(document.querySelectorAll('.decisao-input')).map(el => ({
+        ponto_id: parseInt(el.dataset.pontoId),
+        decisao: el.value.trim()
+      })).filter(d => d.decisao.length > 0);
+
+      if (decisoes.length === 0) {
+        utils.showToast('Registe pelo menos uma decis\u00e3o.', 'error');
+        return;
+      }
+
+      try {
+        await api.put(`/reunioes/${reuniaoActaId}/acta`, { decisoes });
+        utils.showToast('Acta registada com sucesso.');
+        utils.closeModal('modal-acta');
+        carregar();
+      } catch (e) { utils.showToast(e.message, 'error'); }
+    }
+
+    // ─── Cancelar / Eliminar ───────────────────────────────────────────
+
+    async function cancelar(id) {
+      if (!await utils.confirmar('Cancelar esta reuni\u00e3o?')) return;
+      try { await api.put(`/reunioes/${id}/estado`, { estado: 'cancelada' }); utils.showToast('Reuni\u00e3o cancelada.'); carregar(); }
+      catch (e) { utils.showToast(e.message, 'error'); }
+    }
+
+    async function eliminar(id) {
+      if (!await utils.confirmar('Eliminar esta reuni\u00e3o permanentemente?')) return;
+      try { await api.delete(`/reunioes/${id}`); utils.showToast('Reuni\u00e3o eliminada.'); carregar(); }
+      catch (e) { utils.showToast(e.message, 'error'); }
+    }
+
+    init();
+  </script>
+</body>
+</html>

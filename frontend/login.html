@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Edif&iacute;cio Ativo</title>
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-card">
+      <span class="logo">Edif&iacute;cio Ativo</span>
+      <h1>Iniciar sess&atilde;o</h1>
+      <p>Aceda &agrave; plataforma de gest&atilde;o de condom&iacute;nios.</p>
+
+      <div id="alert-container"></div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input type="email" id="email" class="form-control" placeholder="seu@email.com" required>
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" class="form-control" placeholder="A sua password" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block btn-lg" id="btn-login">
+          Entrar
+        </button>
+      </form>
+
+      <div class="auth-footer">
+        N&atilde;o tem conta? <a href="register.html">Registar como administrador</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/utils.js"></script>
+  <script>
+    // Se já está autenticado, redirigir
+    if (auth.isAuthenticated()) {
+      if (auth.isAdmin()) {
+        window.location.href = 'pages/admin/dashboard.html';
+      } else {
+        window.location.href = 'pages/condomino/dashboard.html';
+      }
+    }
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btn-login');
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner"></div> A entrar...';
+
+      try {
+        const data = await api.post('/auth/login', {
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value
+        });
+
+        auth.setSession(data.token, data.utilizador);
+
+        if (data.utilizador.tipo === 'administrador') {
+          window.location.href = 'pages/admin/dashboard.html';
+        } else {
+          window.location.href = 'pages/condomino/dashboard.html';
+        }
+      } catch (erro) {
+        document.getElementById('alert-container').innerHTML =
+          `<div class="alert alert-danger">${erro.message}</div>`;
+        btn.disabled = false;
+        btn.textContent = 'Entrar';
+      }
+    });
+  </script>
+</body>
+</html>

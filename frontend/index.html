@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edif&iacute;cio Ativo - Gest&atilde;o de Condom&iacute;nios</title>
+  <script>
+    // Verificar se já está autenticado e redirigir
+    const token = localStorage.getItem('token');
+    const user = localStorage.getItem('utilizador');
+    if (token && user) {
+      const u = JSON.parse(user);
+      if (u.tipo === 'administrador') {
+        window.location.href = 'pages/admin/dashboard.html';
+      } else {
+        window.location.href = 'pages/condomino/dashboard.html';
+      }
+    } else {
+      window.location.href = 'login.html';
+    }
+  </script>
+</head>
+<body>
+  <p>A redirigir...</p>
+</body>
+</html>

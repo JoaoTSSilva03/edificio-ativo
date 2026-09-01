@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Registo - Edif&iacute;cio Ativo</title>
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-card">
+      <span class="logo">Edif&iacute;cio Ativo</span>
+      <h1>Criar conta</h1>
+      <p>Registe-se como administrador de condom&iacute;nios.</p>
+
+      <div id="alert-container"></div>
+
+      <form id="register-form">
+        <div class="form-group">
+          <label for="nome">Nome completo</label>
+          <input type="text" id="nome" class="form-control" placeholder="O seu nome" required>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="email">Email</label>
+            <input type="email" id="email" class="form-control" placeholder="seu@email.com" required>
+          </div>
+          <div class="form-group">
+            <label for="telefone">Telefone</label>
+            <input type="tel" id="telefone" class="form-control" placeholder="912345678">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="nif">NIF</label>
+          <input type="text" id="nif" class="form-control" placeholder="123456789" maxlength="9" required>
+          <span class="form-hint">N&uacute;mero de Identifica&ccedil;&atilde;o Fiscal (9 d&iacute;gitos)</span>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="password">Password</label>
+            <input type="password" id="password" class="form-control" placeholder="M&iacute;nimo 6 caracteres" required>
+          </div>
+          <div class="form-group">
+            <label for="password-confirm">Confirmar password</label>
+            <input type="password" id="password-confirm" class="form-control" placeholder="Repetir password" required>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block btn-lg" id="btn-register">
+          Criar conta
+        </button>
+      </form>
+
+      <div class="auth-footer">
+        J&aacute; tem conta? <a href="login.html">Iniciar sess&atilde;o</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/utils.js"></script>
+  <script>
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btn-register');
+
+      const password = document.getElementById('password').value;
+      const passwordConfirm = document.getElementById('password-confirm').value;
+
+      if (password !== passwordConfirm) {
+        document.getElementById('alert-container').innerHTML =
+          '<div class="alert alert-danger">As passwords n&atilde;o coincidem.</div>';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner"></div> A registar...';
+
+      try {
+        const data = await api.post('/auth/register', {
+          nome: document.getElementById('nome').value,
+          email: document.getElementById('email').value,
+          password: password,
+          telefone: document.getElementById('telefone').value,
+          nif: document.getElementById('nif').value
+        });
+
+        auth.setSession(data.token, data.utilizador);
+        window.location.href = 'pages/admin/dashboard.html';
+      } catch (erro) {
+        document.getElementById('alert-container').innerHTML =
+          `<div class="alert alert-danger">${erro.message}</div>`;
+        btn.disabled = false;
+        btn.textContent = 'Criar conta';
+      }
+    });
+  </script>
+</body>
+</html>

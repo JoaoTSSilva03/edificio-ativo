@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cond&oacute;minos - Edif&iacute;cio Ativo</title>
+  <link rel="stylesheet" href="../../css/variables.css">
+  <link rel="stylesheet" href="../../css/main.css">
+  <link rel="stylesheet" href="../../css/components.css">
+  <link rel="stylesheet" href="../../css/responsive.css">
+</head>
+<body>
+  <div class="app-layout">
+    <div class="app-main">
+      <header class="app-header">
+        <button class="btn-mobile-menu" id="btn-mobile-menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <h2>Cond&oacute;minos</h2>
+        <div class="header-actions"></div>
+      </header>
+      <main class="app-content">
+        <div class="page-header">
+          <h2>Gerir Cond&oacute;minos</h2>
+          <button class="btn btn-primary" onclick="abrirModal()">+ Novo Cond&oacute;mino</button>
+        </div>
+        <div class="table-wrapper">
+          <table class="table">
+            <thead><tr><th>Nome</th><th>Email</th><th>Telefone</th><th>NIF</th><th>Frac&ccedil;&otilde;es</th><th>Ac&ccedil;&otilde;es</th></tr></thead>
+            <tbody id="tabela"></tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </div>
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-titulo">Novo Cond&oacute;mino</h3>
+        <button class="modal-close" onclick="utils.closeModal('modal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="form"><input type="hidden" id="edit-id">
+          <div class="form-group"><label for="nome">Nome</label><input type="text" id="nome" class="form-control" required></div>
+          <div class="form-row">
+            <div class="form-group"><label for="email">Email</label><input type="email" id="email" class="form-control" required></div>
+            <div class="form-group"><label for="telefone">Telefone</label><input type="tel" id="telefone" class="form-control"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="nif">NIF</label><input type="text" id="nif" class="form-control" maxlength="9" required></div>
+            <div class="form-group" id="pw-group"><label for="password">Password</label><input type="password" id="password" class="form-control" minlength="6">
+              <span class="form-hint">M&iacute;nimo 6 caracteres. Ser&aacute; usada pelo cond&oacute;mino para aceder ao portal.</span>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="utils.closeModal('modal')">Cancelar</button>
+        <button class="btn btn-primary" onclick="guardar()">Guardar</button>
+      </div>
+    </div>
+  </div>
+  <script src="../../js/api.js"></script>
+  <script src="../../js/auth.js"></script>
+  <script src="../../js/utils.js"></script>
+  <script src="../../js/modules/adminSidebar.js"></script>
+  <script>
+    if (!auth.requireAdmin()) throw new Error('Acesso negado');
+    utils.setupSidebar();
+
+    async function carregar() {
+      try {
+        const condominos = await api.get('/condominos');
+        const tbody = document.getElementById('tabela');
+        if (condominos.length === 0) { tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Sem cond\u00f3minos.</td></tr>'; return; }
+        tbody.innerHTML = condominos.map(c => `<tr>
+          <td><strong>${c.nome}</strong></td><td>${c.email}</td><td>${c.telefone || '\u2014'}</td><td>${c.nif}</td>
+          <td>${c.fracoes?.length || 0}</td>
+          <td><div class="table-actions">
+            <button class="btn btn-outline btn-sm" onclick='editar(${JSON.stringify({id:c.id,nome:c.nome,email:c.email,telefone:c.telefone,nif:c.nif})})'>Editar</button>
+            <button class="btn btn-danger btn-sm" onclick="eliminar(${c.id},'${c.nome}')">Eliminar</button>
+          </div></td></tr>`).join('');
+      } catch (e) { utils.showToast(e.message, 'error'); }
+    }
+
+    function abrirModal() {
+      document.getElementById('modal-titulo').textContent = 'Novo Cond\u00f3mino';
+      document.getElementById('form').reset();
+      document.getElementById('edit-id').value = '';
+      document.getElementById('password').required = true;
+      document.getElementById('pw-group').style.display = '';
+      utils.openModal('modal');
+    }
+
+    function editar(c) {
+      document.getElementById('modal-titulo').textContent = 'Editar Cond\u00f3mino';
+      document.getElementById('edit-id').value = c.id;
+      document.getElementById('nome').value = c.nome;
+      document.getElementById('email').value = c.email;
+      document.getElementById('telefone').value = c.telefone || '';
+      document.getElementById('nif').value = c.nif;
+      document.getElementById('password').required = false;
+      document.getElementById('pw-group').style.display = 'none';
+      utils.openModal('modal');
+    }
+
+    async function guardar() {
+      const id = document.getElementById('edit-id').value;
+      const dados = { nome: document.getElementById('nome').value, email: document.getElementById('email').value, telefone: document.getElementById('telefone').value, nif: document.getElementById('nif').value };
+      if (!id) dados.password = document.getElementById('password').value;
+      try {
+        if (id) { await api.put(`/condominos/${id}`, dados); utils.showToast('Cond\u00f3mino actualizado.'); }
+        else { await api.post('/condominos', dados); utils.showToast('Cond\u00f3mino criado.'); }
+        utils.closeModal('modal'); carregar();
+      } catch (e) { utils.showToast(e.message, 'error'); }
+    }
+
+    async function eliminar(id, nome) {
+      if (!await utils.confirmar(`Eliminar "${nome}"?`)) return;
+      try { await api.delete(`/condominos/${id}`); utils.showToast('Eliminado.'); carregar(); }
+      catch (e) { utils.showToast(e.message, 'error'); }
+    }
+    carregar();
+  </script>
+</body>
+</html>

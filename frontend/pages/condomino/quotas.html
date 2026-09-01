@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Minhas Quotas - Portal do Cond&oacute;mino</title>
+  <link rel="stylesheet" href="../../css/variables.css">
+  <link rel="stylesheet" href="../../css/main.css">
+  <link rel="stylesheet" href="../../css/components.css">
+  <link rel="stylesheet" href="../../css/responsive.css">
+</head>
+<body>
+  <div class="app-layout">
+    <div class="app-main">
+      <header class="app-header">
+        <button class="btn-mobile-menu" id="btn-mobile-menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <h2>Minhas Quotas</h2>
+        <div class="header-actions"></div>
+      </header>
+      <main class="app-content">
+        <div class="page-header"><h2>Situa&ccedil;&atilde;o Financeira</h2></div>
+
+        <div class="stats-grid mb-2">
+          <div class="stat-card">
+            <div class="stat-icon green"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg></div>
+            <div class="stat-info"><h3 id="stat-pagas">0</h3><p>Quotas pagas</p></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon orange"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+            <div class="stat-info"><h3 id="stat-pendentes">0</h3><p>Quotas pendentes</p></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon red"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></div>
+            <div class="stat-info"><h3 id="stat-atraso">0</h3><p>Em atraso</p></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon blue"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
+            <div class="stat-info"><h3 id="stat-total">&euro;0</h3><p>Total em d&iacute;vida</p></div>
+          </div>
+        </div>
+
+        <!-- Filtro por fraccao -->
+        <div class="condominio-selector mb-1">
+          <select id="filtro-fracao" class="form-control" onchange="filtrar()">
+            <option value="">Todas as frac&ccedil;&otilde;es</option>
+          </select>
+        </div>
+
+        <div class="table-wrapper">
+          <table class="table">
+            <thead><tr><th>Frac&ccedil;&atilde;o</th><th>Condom&iacute;nio</th><th>Valor</th><th>Emiss&atilde;o</th><th>Vencimento</th><th>Estado</th><th>Pagamento</th><th>Recibo</th></tr></thead>
+            <tbody id="tabela"><tr><td colspan="8" class="table-empty">A carregar...</td></tr></tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="../../js/api.js"></script><script src="../../js/auth.js"></script><script src="../../js/utils.js"></script><script src="../../js/modules/condominoSidebar.js"></script>
+  <script>
+    if (!auth.requireCondomino()) throw new Error('Acesso negado');
+    utils.setupSidebar();
+
+    let todasQuotas = [];
+
+    async function carregar() {
+      try {
+        const dados = await api.get('/condominos/me/fracoes');
+
+        // Estatísticas
+        document.getElementById('stat-pagas').textContent = dados.resumo.quotas_pagas;
+        document.getElementById('stat-pendentes').textContent = dados.resumo.quotas_pendentes;
+        document.getElementById('stat-atraso').textContent = dados.resumo.quotas_em_atraso;
+        document.getElementById('stat-total').textContent = utils.formatarMoeda(dados.resumo.valor_em_divida);
+
+        // Preencher filtro de fracções
+        const filtro = document.getElementById('filtro-fracao');
+        filtro.innerHTML = '<option value="">Todas as frac\u00e7\u00f5es</option>' +
+          dados.fracoes.map(f => `<option value="${f.id}">${f.designacao} - ${f.condominio?.nome || ''}</option>`).join('');
+
+        // Construir lista completa de quotas com info da fracção
+        todasQuotas = [];
+        dados.fracoes.forEach(f => {
+          if (f.quotas) {
+            f.quotas.forEach(q => {
+              todasQuotas.push({
+                ...q,
+                fracao_designacao: f.designacao,
+                fracao_id: f.id,
+                condominio_nome: f.condominio?.nome || '\u2014'
+              });
+            });
+          }
+        });
+
+        // Ordenar por data (mais recentes primeiro)
+        todasQuotas.sort((a, b) => new Date(b.data_emissao) - new Date(a.data_emissao));
+
+        renderTabela(todasQuotas);
+      } catch (e) {
+        utils.showToast(e.message, 'error');
+      }
+    }
+
+    function filtrar() {
+      const fracaoId = document.getElementById('filtro-fracao').value;
+      if (!fracaoId) {
+        renderTabela(todasQuotas);
+      } else {
+        renderTabela(todasQuotas.filter(q => q.fracao_id == fracaoId));
+      }
+    }
+
+    function renderTabela(quotas) {
+      const tbody = document.getElementById('tabela');
+      if (quotas.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="table-empty">Sem quotas registadas.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = quotas.map(q => `<tr>
+        <td><strong>${q.fracao_designacao}</strong></td>
+        <td>${q.condominio_nome}</td>
+        <td>${utils.formatarMoeda(q.valor)}</td>
+        <td>${utils.formatarData(q.data_emissao)}</td>
+        <td>${utils.formatarData(q.data_vencimento)}</td>
+        <td>${utils.badgeEstadoQuota(q.estado)}</td>
+        <td>${q.data_pagamento ? utils.formatarData(q.data_pagamento) : '\u2014'}</td>
+        <td>${q.estado === 'paga' ? `<button class="btn btn-outline btn-sm" onclick="utils.descarregarRecibo(${q.id})">PDF</button>` : '\u2014'}</td>
+      </tr>`).join('');
+    }
+
+    carregar();
+  </script>
+</body>
+</html>

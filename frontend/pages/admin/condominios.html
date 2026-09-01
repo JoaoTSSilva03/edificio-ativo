@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Condom&iacute;nios - Edif&iacute;cio Ativo</title>
+  <link rel="stylesheet" href="../../css/variables.css">
+  <link rel="stylesheet" href="../../css/main.css">
+  <link rel="stylesheet" href="../../css/components.css">
+  <link rel="stylesheet" href="../../css/responsive.css">
+</head>
+<body>
+  <div class="app-layout">
+    <div class="app-main">
+      <header class="app-header">
+        <button class="btn-mobile-menu" id="btn-mobile-menu">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <h2>Condom&iacute;nios</h2>
+        <div class="header-actions"></div>
+      </header>
+
+      <main class="app-content">
+        <div class="page-header">
+          <h2>Gerir Condom&iacute;nios</h2>
+          <button class="btn btn-primary" onclick="abrirModalCriar()">+ Novo Condom&iacute;nio</button>
+        </div>
+
+        <div class="table-wrapper">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>Morada</th>
+                <th>Localidade</th>
+                <th>Frac&ccedil;&otilde;es</th>
+                <th>Valor Base</th>
+                <th>Ac&ccedil;&otilde;es</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-condominios">
+              <tr><td colspan="6" class="table-empty">A carregar...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal Criar/Editar -->
+  <div class="modal-overlay" id="modal-condominio">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-titulo">Novo Condom&iacute;nio</h3>
+        <button class="modal-close" onclick="utils.closeModal('modal-condominio')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="form-condominio">
+          <input type="hidden" id="condominio-id">
+          <div class="form-group">
+            <label for="nome">Nome do condom&iacute;nio</label>
+            <input type="text" id="nome" class="form-control" placeholder="Ex: Edif&iacute;cio Sol Nascente" required>
+          </div>
+          <div class="form-group">
+            <label for="morada">Morada</label>
+            <input type="text" id="morada" class="form-control" placeholder="Rua, n&uacute;mero, andar" required>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="codigo_postal">C&oacute;digo Postal</label>
+              <input type="text" id="codigo_postal" class="form-control" placeholder="1234-567" maxlength="8" required>
+            </div>
+            <div class="form-group">
+              <label for="localidade">Localidade</label>
+              <input type="text" id="localidade" class="form-control" placeholder="Lisboa" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="nif_condominio">NIF do Condom&iacute;nio</label>
+              <input type="text" id="nif_condominio" class="form-control" placeholder="123456789" maxlength="9" required>
+            </div>
+            <div class="form-group">
+              <label for="iban">IBAN</label>
+              <input type="text" id="iban" class="form-control" placeholder="PT50000000000000000000000">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="valor_base_mensal">Valor Base Mensal (&euro;)</label>
+              <input type="number" id="valor_base_mensal" class="form-control" step="0.01" min="0" placeholder="500.00" required>
+              <span class="form-hint">Valor total das quotas mensais do condom&iacute;nio</span>
+            </div>
+            <div class="form-group">
+              <label for="fundo_reserva_perc">Fundo de Reserva (%)</label>
+              <input type="number" id="fundo_reserva_perc" class="form-control" step="0.01" min="10" value="10" required>
+              <span class="form-hint">M&iacute;nimo legal: 10%</span>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="utils.closeModal('modal-condominio')">Cancelar</button>
+        <button class="btn btn-primary" id="btn-guardar" onclick="guardar()">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../../js/api.js"></script>
+  <script src="../../js/auth.js"></script>
+  <script src="../../js/utils.js"></script>
+  <script src="../../js/modules/adminSidebar.js"></script>
+  <script>
+    if (!auth.requireAdmin()) throw new Error('Acesso negado');
+    utils.setupSidebar();
+
+    async function carregarCondominios() {
+      try {
+        const condominios = await api.get('/condominios');
+        const tbody = document.getElementById('tabela-condominios');
+
+        if (condominios.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Nenhum condom&iacute;nio registado. Crie o primeiro!</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = condominios.map(c => `
+          <tr>
+            <td><strong>${c.nome}</strong></td>
+            <td>${c.morada}</td>
+            <td>${c.localidade}</td>
+            <td>${c.fracoes?.length || 0}</td>
+            <td>${utils.formatarMoeda(c.valor_base_mensal)}</td>
+            <td>
+              <div class="table-actions">
+                <button class="btn btn-outline btn-sm" onclick="editar(${c.id})">Editar</button>
+                <button class="btn btn-danger btn-sm" onclick="eliminar(${c.id}, '${c.nome}')">Eliminar</button>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+      } catch (erro) {
+        utils.showToast(erro.message, 'error');
+      }
+    }
+
+    function abrirModalCriar() {
+      document.getElementById('modal-titulo').textContent = 'Novo Condom\u00ednio';
+      document.getElementById('form-condominio').reset();
+      document.getElementById('condominio-id').value = '';
+      document.getElementById('fundo_reserva_perc').value = '10';
+      utils.openModal('modal-condominio');
+    }
+
+    async function editar(id) {
+      try {
+        const c = await api.get(`/condominios/${id}`);
+        document.getElementById('modal-titulo').textContent = 'Editar Condom\u00ednio';
+        document.getElementById('condominio-id').value = c.id;
+        document.getElementById('nome').value = c.nome;
+        document.getElementById('morada').value = c.morada;
+        document.getElementById('codigo_postal').value = c.codigo_postal;
+        document.getElementById('localidade').value = c.localidade;
+        document.getElementById('nif_condominio').value = c.nif_condominio;
+        document.getElementById('iban').value = c.iban || '';
+        document.getElementById('valor_base_mensal').value = c.valor_base_mensal;
+        document.getElementById('fundo_reserva_perc').value = c.fundo_reserva_perc;
+        utils.openModal('modal-condominio');
+      } catch (erro) {
+        utils.showToast(erro.message, 'error');
+      }
+    }
+
+    async function guardar() {
+      const id = document.getElementById('condominio-id').value;
+      const dados = {
+        nome: document.getElementById('nome').value,
+        morada: document.getElementById('morada').value,
+        codigo_postal: document.getElementById('codigo_postal').value,
+        localidade: document.getElementById('localidade').value,
+        nif_condominio: document.getElementById('nif_condominio').value,
+        iban: document.getElementById('iban').value,
+        valor_base_mensal: parseFloat(document.getElementById('valor_base_mensal').value),
+        fundo_reserva_perc: parseFloat(document.getElementById('fundo_reserva_perc').value)
+      };
+
+      try {
+        if (id) {
+          await api.put(`/condominios/${id}`, dados);
+          utils.showToast('Condom\u00ednio actualizado com sucesso.');
+        } else {
+          await api.post('/condominios', dados);
+          utils.showToast('Condom\u00ednio criado com sucesso.');
+        }
+        utils.closeModal('modal-condominio');
+        carregarCondominios();
+      } catch (erro) {
+        utils.showToast(erro.message, 'error');
+      }
+    }
+
+    async function eliminar(id, nome) {
+      if (!await utils.confirmar(`Tem a certeza que deseja eliminar o condom\u00ednio "${nome}"? Esta ac\u00e7\u00e3o \u00e9 irrevers\u00edvel.`)) return;
+      try {
+        await api.delete(`/condominios/${id}`);
+        utils.showToast('Condom\u00ednio eliminado.');
+        carregarCondominios();
+      } catch (erro) {
+        utils.showToast(erro.message, 'error');
+      }
+    }
+
+    carregarCondominios();
+  </script>
+</body>
+</html>

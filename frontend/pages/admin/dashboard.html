@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - Edif&iacute;cio Ativo</title>
+  <link rel="stylesheet" href="../../css/variables.css">
+  <link rel="stylesheet" href="../../css/main.css">
+  <link rel="stylesheet" href="../../css/components.css">
+  <link rel="stylesheet" href="../../css/responsive.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-layout">
+    <div class="app-main">
+      <header class="app-header">
+        <button class="btn-mobile-menu" id="btn-mobile-menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <h2>Dashboard</h2>
+        <div class="header-actions"></div>
+      </header>
+
+      <main class="app-content">
+        <!-- Estatisticas principais -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-icon blue"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
+            <div class="stat-info"><h3 id="stat-condominios">0</h3><p>Condom&iacute;nios</p></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon green"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></div>
+            <div class="stat-info"><h3 id="stat-fracoes">0</h3><p>Frac&ccedil;&otilde;es</p></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon orange"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
+            <div class="stat-info"><h3 id="stat-pendentes">0</h3><p>Quotas por cobrar</p></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon red"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div>
+            <div class="stat-info"><h3 id="stat-ocorrencias">0</h3><p>Ocorr&ecirc;ncias abertas</p></div>
+          </div>
+        </div>
+
+        <!-- Resumo financeiro -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-lg);margin-bottom:var(--space-xl)">
+          <div class="card">
+            <div class="card-header"><h3>Resumo Financeiro</h3></div>
+            <div class="card-body">
+              <div style="display:flex;flex-direction:column;gap:var(--space-md)">
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:var(--space-sm) 0;border-bottom:1px solid var(--gray-100)">
+                  <span class="text-muted">Receitas cobradas</span>
+                  <strong class="text-success" id="fin-cobradas">&euro;0</strong>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:var(--space-sm) 0;border-bottom:1px solid var(--gray-100)">
+                  <span class="text-muted">Receitas por cobrar</span>
+                  <strong class="text-warning" id="fin-pendentes">&euro;0</strong>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:var(--space-sm) 0;border-bottom:1px solid var(--gray-100)">
+                  <span class="text-muted">Total despesas</span>
+                  <strong class="text-danger" id="fin-despesas">&euro;0</strong>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:var(--space-md) 0;background:var(--gray-50);border-radius:var(--radius-md);padding-left:var(--space-md);padding-right:var(--space-md)">
+                  <strong>Saldo</strong>
+                  <strong style="font-size:var(--font-size-xl)" id="fin-saldo">&euro;0</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3>Despesas por Categoria</h3></div>
+            <div class="card-body">
+              <div id="grafico-container" style="position:relative;height:220px">
+                <canvas id="grafico-despesas"></canvas>
+              </div>
+              <p class="text-muted text-center" id="grafico-vazio" class="hidden" style="padding:var(--space-xl);display:none">Sem despesas registadas.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quotas em atraso -->
+        <div class="card mb-2">
+          <div class="card-header">
+            <h3>Quotas em atraso</h3>
+            <a href="quotas.html" class="btn btn-outline btn-sm">Ver todas</a>
+          </div>
+          <div class="card-body" id="quotas-atraso">
+            <div class="loading-container"><div class="spinner spinner-lg"></div></div>
+          </div>
+        </div>
+
+        <!-- Ultimas ocorrencias -->
+        <div class="card">
+          <div class="card-header">
+            <h3>&Uacute;ltimas ocorr&ecirc;ncias</h3>
+            <a href="ocorrencias.html" class="btn btn-outline btn-sm">Ver todas</a>
+          </div>
+          <div class="card-body" id="ultimas-ocorrencias">
+            <div class="loading-container"><div class="spinner spinner-lg"></div></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="../../js/api.js"></script>
+  <script src="../../js/auth.js"></script>
+  <script src="../../js/utils.js"></script>
+  <script src="../../js/modules/adminSidebar.js"></script>
+  <script>
+    if (!auth.requireAdmin()) throw new Error('Acesso negado');
+    utils.setupSidebar();
+
+    const CORES_CATEGORIAS = {
+      manutencao: '#2B579A',
+      limpeza: '#17A2B8',
+      seguros: '#6C757D',
+      electricidade: '#F0AD4E',
+      agua: '#28A745',
+      gas: '#DC3545',
+      elevador: '#6610F2',
+      jardim: '#20C997',
+      seguranca: '#E83E8C',
+      outros: '#ADB5BD'
+    };
+
+    async function carregarDashboard() {
+      try {
+        // Resumo financeiro
+        const resumo = await api.get('/condominios/resumo');
+
+        document.getElementById('stat-condominios').textContent = resumo.total_condominios;
+        document.getElementById('stat-fracoes').textContent = resumo.total_fracoes;
+        document.getElementById('stat-pendentes').textContent = resumo.quotas_por_estado.pendente + resumo.quotas_por_estado.em_atraso;
+        document.getElementById('stat-ocorrencias').textContent = resumo.ocorrencias_abertas;
+
+        document.getElementById('fin-cobradas').textContent = utils.formatarMoeda(resumo.receitas_cobradas);
+        document.getElementById('fin-pendentes').textContent = utils.formatarMoeda(resumo.receitas_pendentes);
+        document.getElementById('fin-despesas').textContent = utils.formatarMoeda(resumo.total_despesas);
+
+        const saldoEl = document.getElementById('fin-saldo');
+        saldoEl.textContent = utils.formatarMoeda(resumo.saldo);
+        saldoEl.style.color = resumo.saldo >= 0 ? 'var(--success)' : 'var(--danger)';
+
+        // Grafico de despesas
+        const categorias = Object.keys(resumo.despesas_por_categoria);
+        if (categorias.length > 0) {
+          const ctx = document.getElementById('grafico-despesas').getContext('2d');
+          new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+              labels: categorias.map(c => utils.formatarCategoria(c)),
+              datasets: [{
+                data: categorias.map(c => resumo.despesas_por_categoria[c]),
+                backgroundColor: categorias.map(c => CORES_CATEGORIAS[c] || '#ADB5BD'),
+                borderWidth: 2,
+                borderColor: '#fff'
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: {
+                  position: 'right',
+                  labels: { padding: 12, usePointStyle: true, pointStyle: 'circle', font: { size: 12 } }
+                },
+                tooltip: {
+                  callbacks: {
+                    label: function(ctx) {
+                      return ctx.label + ': ' + utils.formatarMoeda(ctx.raw);
+                    }
+                  }
+                }
+              }
+            }
+          });
+        } else {
+          document.getElementById('grafico-container').style.display = 'none';
+          document.getElementById('grafico-vazio').style.display = 'block';
+        }
+
+        // Quotas em atraso
+        const condominios = await api.get('/condominios');
+        let quotasAtraso = [];
+
+        for (const condo of condominios) {
+          try {
+            const quotas = await api.get(`/quotas/condominio/${condo.id}`);
+            const emAtraso = quotas.filter(q => q.estado === 'em_atraso');
+            quotasAtraso = quotasAtraso.concat(
+              emAtraso.map(q => ({ ...q, condominio_nome: condo.nome }))
+            );
+          } catch (e) {}
+        }
+
+        const containerAtraso = document.getElementById('quotas-atraso');
+        if (quotasAtraso.length === 0) {
+          containerAtraso.innerHTML = '<div class="empty-state"><h3>Sem quotas em atraso.</h3></div>';
+        } else {
+          containerAtraso.innerHTML = `
+            <table class="table">
+              <thead><tr><th>Cond&oacute;mino</th><th>Frac&ccedil;&atilde;o</th><th>Condom&iacute;nio</th><th>Valor</th><th>Vencimento</th><th>Ac&ccedil;&atilde;o</th></tr></thead>
+              <tbody>
+                ${quotasAtraso.slice(0, 10).map(q => `<tr>
+                  <td>${q.fracao?.condomino?.nome || '<span class="text-muted">N/A</span>'}</td>
+                  <td>${q.fracao?.designacao || '\u2014'}</td>
+                  <td>${q.condominio_nome}</td>
+                  <td><strong class="text-danger">${utils.formatarMoeda(q.valor)}</strong></td>
+                  <td>${utils.formatarData(q.data_vencimento)}</td>
+                  <td><button class="btn btn-success btn-sm" onclick="pagar(${q.id})">Registar pgto.</button></td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+            ${quotasAtraso.length > 10 ? `<p class="text-muted text-center mt-1">E mais ${quotasAtraso.length - 10} quotas em atraso. <a href="quotas.html">Ver todas</a></p>` : ''}
+          `;
+        }
+
+        // Ocorrencias
+        let todasOcorrencias = [];
+        for (const condo of condominios) {
+          try {
+            const ocorrencias = await api.get(`/ocorrencias/condominio/${condo.id}`);
+            todasOcorrencias = todasOcorrencias.concat(
+              ocorrencias.filter(o => o.estado !== 'resolvida').map(o => ({ ...o, condominio_nome: condo.nome }))
+            );
+          } catch (e) {}
+        }
+
+        const containerOc = document.getElementById('ultimas-ocorrencias');
+        if (todasOcorrencias.length === 0) {
+          containerOc.innerHTML = '<div class="empty-state"><h3>Sem ocorr&ecirc;ncias abertas.</h3></div>';
+        } else {
+          containerOc.innerHTML = `
+            <table class="table">
+              <thead><tr><th>T&iacute;tulo</th><th>Condom&iacute;nio</th><th>Reportado por</th><th>Prioridade</th><th>Estado</th></tr></thead>
+              <tbody>
+                ${todasOcorrencias.slice(0, 5).map(o => `<tr>
+                  <td>${o.titulo}</td>
+                  <td>${o.condominio_nome}</td>
+                  <td>${o.condomino?.nome || '\u2014'}</td>
+                  <td>${utils.badgePrioridade(o.prioridade)}</td>
+                  <td>${utils.badgeEstadoOcorrencia(o.estado)}</td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          `;
+        }
+      } catch (erro) {
+        utils.showToast(erro.message, 'error');
+      }
+    }
+
+    async function pagar(id) {
+      if (!await utils.confirmar('Registar pagamento?')) return;
+      try {
+        await api.put(`/quotas/${id}/pagar`, { data_pagamento: utils.hoje() });
+        utils.showToast('Pagamento registado.');
+        carregarDashboard();
+      } catch (e) { utils.showToast(e.message, 'error'); }
+    }
+
+    carregarDashboard();
+  </script>
+</body>
+</html>

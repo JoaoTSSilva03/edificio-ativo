@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Avisos - Portal do Cond&oacute;mino</title>
+  <link rel="stylesheet" href="../../css/variables.css">
+  <link rel="stylesheet" href="../../css/main.css">
+  <link rel="stylesheet" href="../../css/components.css">
+  <link rel="stylesheet" href="../../css/responsive.css">
+</head>
+<body>
+  <div class="app-layout">
+    <div class="app-main">
+      <header class="app-header">
+        <button class="btn-mobile-menu" id="btn-mobile-menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <h2>Avisos</h2><div class="header-actions"></div>
+      </header>
+      <main class="app-content">
+        <div class="page-header"><h2>Avisos do Condom&iacute;nio</h2></div>
+        <div id="lista-avisos">
+          <div class="loading-container"><div class="spinner spinner-lg"></div><p>A carregar...</p></div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="../../js/api.js"></script><script src="../../js/auth.js"></script><script src="../../js/utils.js"></script><script src="../../js/modules/condominoSidebar.js"></script>
+  <script>
+    if (!auth.requireCondomino()) throw new Error('Acesso negado');
+    utils.setupSidebar();
+
+    async function carregar() {
+      try {
+        // Obter condomínios a partir das fracções
+        const dados = await api.get('/condominos/me/fracoes');
+        const condominioIds = [...new Set(dados.fracoes.map(f => f.condominio_id))];
+
+        const container = document.getElementById('lista-avisos');
+        let todosAvisos = [];
+
+        for (const cid of condominioIds) {
+          try {
+            const avisos = await api.get(`/avisos/condominio/${cid}`);
+            // Obter o nome do condomínio
+            const fracao = dados.fracoes.find(f => f.condominio_id === cid);
+            const condNome = fracao?.condominio?.nome || '';
+            todosAvisos = todosAvisos.concat(avisos.map(a => ({ ...a, condominio_nome: condNome })));
+          } catch (e) {}
+        }
+
+        todosAvisos.sort((a, b) => new Date(b.data_publicacao) - new Date(a.data_publicacao));
+
+        if (todosAvisos.length === 0) {
+          container.innerHTML = '<div class="empty-state"><h3>Sem avisos publicados.</h3><p class="text-muted">Quando o administrador publicar avisos, aparecer&atilde;o aqui.</p></div>';
+          return;
+        }
+
+        container.innerHTML = todosAvisos.map(a => `
+          <div class="card" style="margin-bottom:var(--space-md)">
+            <div class="card-header">
+              <div>
+                <h3>${a.titulo}</h3>
+                <span class="text-muted" style="font-size:var(--font-size-sm)">${utils.formatarData(a.data_publicacao)} ${a.condominio_nome ? ' \u2014 ' + a.condominio_nome : ''}</span>
+              </div>
+            </div>
+            <div class="card-body">
+              <p style="white-space:pre-wrap">${a.conteudo}</p>
+            </div>
+          </div>
+        `).join('');
+      } catch (e) {
+        utils.showToast(e.message, 'error');
+      }
+    }
+
+    carregar();
+  </script>
+</body>
+</html>

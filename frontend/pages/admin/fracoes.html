@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Frac&ccedil;&otilde;es - Edif&iacute;cio Ativo</title>
+  <link rel="stylesheet" href="../../css/variables.css">
+  <link rel="stylesheet" href="../../css/main.css">
+  <link rel="stylesheet" href="../../css/components.css">
+  <link rel="stylesheet" href="../../css/responsive.css">
+</head>
+<body>
+  <div class="app-layout">
+    <div class="app-main">
+      <header class="app-header">
+        <button class="btn-mobile-menu" id="btn-mobile-menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <h2>Frac&ccedil;&otilde;es</h2>
+        <div class="header-actions"></div>
+      </header>
+      <main class="app-content">
+        <div class="page-header">
+          <div>
+            <h2>Gerir Frac&ccedil;&otilde;es</h2>
+            <p class="text-muted" id="info-permilagem"></p>
+          </div>
+          <div class="flex items-center gap-1">
+            <select id="select-condominio" class="form-control" onchange="carregarFracoes()">
+              <option value="">Seleccione um condom&iacute;nio</option>
+            </select>
+            <button class="btn btn-primary" onclick="abrirModalCriar()" id="btn-nova" disabled>+ Nova Frac&ccedil;&atilde;o</button>
+          </div>
+        </div>
+        <div class="table-wrapper">
+          <table class="table">
+            <thead>
+              <tr><th>Designa&ccedil;&atilde;o</th><th>Tipologia</th><th>&Aacute;rea (m&sup2;)</th><th>Permilagem</th><th>Cond&oacute;mino</th><th>Ac&ccedil;&otilde;es</th></tr>
+            </thead>
+            <tbody id="tabela-fracoes">
+              <tr><td colspan="6" class="table-empty">Seleccione um condom&iacute;nio.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal Criar/Editar Fraccao -->
+  <div class="modal-overlay" id="modal-fracao">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-titulo">Nova Frac&ccedil;&atilde;o</h3>
+        <button class="modal-close" onclick="utils.closeModal('modal-fracao')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="form-fracao">
+          <input type="hidden" id="fracao-id">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="designacao">Designa&ccedil;&atilde;o</label>
+              <input type="text" id="designacao" class="form-control" placeholder="Ex: 1.&ordm; Esq." required>
+            </div>
+            <div class="form-group">
+              <label for="tipologia">Tipologia</label>
+              <select id="tipologia" class="form-control" required>
+                <option value="apartamento">Apartamento</option>
+                <option value="loja">Loja</option>
+                <option value="garagem">Garagem</option>
+                <option value="arrecada&ccedil;&atilde;o">Arrecada&ccedil;&atilde;o</option>
+                <option value="escrit&oacute;rio">Escrit&oacute;rio</option>
+                <option value="outro">Outro</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="area_m2">&Aacute;rea (m&sup2;)</label>
+              <input type="number" id="area_m2" class="form-control" step="0.01" min="0" placeholder="85.50">
+            </div>
+            <div class="form-group">
+              <label for="permilagem">Permilagem</label>
+              <input type="number" id="permilagem" class="form-control" step="0.001" min="0.001" max="1000" placeholder="150" required>
+              <span class="form-hint">Mil&eacute;simos (soma total deve ser 1000)</span>
+            </div>
+          </div>
+
+          <!-- Selector de condomino com botao inline para criar novo -->
+          <div class="form-group">
+            <label>Cond&oacute;mino (propriet&aacute;rio)</label>
+            <div style="display:flex;gap:var(--space-sm);align-items:flex-start">
+              <select id="condomino_id" class="form-control" style="flex:1">
+                <option value="">Sem propriet&aacute;rio atribu&iacute;do</option>
+              </select>
+              <button type="button" class="btn btn-outline" onclick="mostrarFormCondomino()" id="btn-novo-condomino" title="Criar novo cond&oacute;mino">+ Novo</button>
+            </div>
+          </div>
+
+          <!-- Formulario inline para criar condomino (oculto por defeito) -->
+          <div id="form-novo-condomino" class="hidden" style="background:var(--gray-50);border:1px solid var(--gray-200);border-radius:var(--radius-md);padding:var(--space-md);margin-top:calc(-1 * var(--space-sm))">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--space-md)">
+              <strong style="font-size:var(--font-size-sm)">Novo cond&oacute;mino</strong>
+              <button type="button" class="modal-close" onclick="esconderFormCondomino()" style="font-size:var(--font-size-lg)">&times;</button>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="novo-nome">Nome</label>
+                <input type="text" id="novo-nome" class="form-control" placeholder="Nome completo">
+              </div>
+              <div class="form-group">
+                <label for="novo-nif">NIF</label>
+                <input type="text" id="novo-nif" class="form-control" placeholder="123456789" maxlength="9">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="novo-email">Email</label>
+                <input type="email" id="novo-email" class="form-control" placeholder="email@exemplo.com">
+              </div>
+              <div class="form-group">
+                <label for="novo-telefone">Telefone</label>
+                <input type="tel" id="novo-telefone" class="form-control" placeholder="912345678">
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="novo-password">Password de acesso ao portal</label>
+              <input type="password" id="novo-password" class="form-control" placeholder="M&iacute;nimo 6 caracteres">
+              <span class="form-hint">O cond&oacute;mino usar&aacute; esta password para aceder ao portal.</span>
+            </div>
+            <button type="button" class="btn btn-success btn-sm" onclick="criarCondominoInline()">Criar cond&oacute;mino e associar</button>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="utils.closeModal('modal-fracao')">Cancelar</button>
+        <button class="btn btn-primary" onclick="guardar()">Guardar frac&ccedil;&atilde;o</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../../js/api.js"></script>
+  <script src="../../js/auth.js"></script>
+  <script src="../../js/utils.js"></script>
+  <script src="../../js/modules/adminSidebar.js"></script>
+  <script>
+    if (!auth.requireAdmin()) throw new Error('Acesso negado');
+    utils.setupSidebar();
+
+    async function init() {
+      const condominios = await api.get('/condominios');
+      const select = document.getElementById('select-condominio');
+      select.innerHTML = '<option value="">Seleccione um condom\u00ednio</option>' +
+        condominios.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+      const saved = utils.getCondominioSelecionado();
+      if (saved) { select.value = saved; carregarFracoes(); }
+    }
+
+    async function carregarFracoes() {
+      const condId = document.getElementById('select-condominio').value;
+      document.getElementById('btn-nova').disabled = !condId;
+      if (!condId) return;
+      utils.setCondominioSelecionado(condId);
+      try {
+        const data = await api.get(`/fracoes/condominio/${condId}`);
+        const tbody = document.getElementById('tabela-fracoes');
+        const info = document.getElementById('info-permilagem');
+        info.textContent = `Permilagem total: ${data.soma_permilagens} / 1000 ${data.permilagens_completas ? '(completa)' : '(incompleta)'}`;
+        info.style.color = data.permilagens_completas ? 'var(--success)' : 'var(--warning)';
+        if (data.fracoes.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Sem frac\u00e7\u00f5es registadas.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = data.fracoes.map(f => `
+          <tr>
+            <td><strong>${f.designacao}</strong></td>
+            <td>${f.tipologia}</td>
+            <td>${f.area_m2 || '\u2014'}</td>
+            <td>${f.permilagem}</td>
+            <td>${f.condomino ? f.condomino.nome : '<span class="text-muted">N\u00e3o atribu\u00eddo</span>'}</td>
+            <td><div class="table-actions">
+              <button class="btn btn-outline btn-sm" onclick='editarFracao(${JSON.stringify(f)})'>Editar</button>
+              <button class="btn btn-danger btn-sm" onclick="eliminarFracao(${f.id})">Eliminar</button>
+            </div></td>
+          </tr>
+        `).join('');
+      } catch (erro) { utils.showToast(erro.message, 'error'); }
+    }
+
+    async function abrirModalCriar() {
+      document.getElementById('modal-titulo').textContent = 'Nova Frac\u00e7\u00e3o';
+      document.getElementById('form-fracao').reset();
+      document.getElementById('fracao-id').value = '';
+      esconderFormCondomino();
+      await carregarCondominos();
+      utils.openModal('modal-fracao');
+    }
+
+    async function carregarCondominos() {
+      try {
+        const condominos = await api.get('/condominos');
+        const select = document.getElementById('condomino_id');
+        select.innerHTML = '<option value="">Sem propriet\u00e1rio atribu\u00eddo</option>' +
+          condominos.map(c => `<option value="${c.id}">${c.nome} (NIF: ${c.nif})</option>`).join('');
+      } catch (e) {
+        // Se não houver condóminos, mostrar apenas a opção vazia
+        document.getElementById('condomino_id').innerHTML = '<option value="">Sem propriet\u00e1rio \u2014 crie um novo</option>';
+      }
+    }
+
+    // ─── Criação inline de condómino ──────────────────────────────────────
+
+    function mostrarFormCondomino() {
+      document.getElementById('form-novo-condomino').classList.remove('hidden');
+      document.getElementById('btn-novo-condomino').classList.add('hidden');
+      document.getElementById('novo-nome').focus();
+    }
+
+    function esconderFormCondomino() {
+      document.getElementById('form-novo-condomino').classList.add('hidden');
+      document.getElementById('btn-novo-condomino').classList.remove('hidden');
+      // Limpar campos
+      document.getElementById('novo-nome').value = '';
+      document.getElementById('novo-email').value = '';
+      document.getElementById('novo-telefone').value = '';
+      document.getElementById('novo-nif').value = '';
+      document.getElementById('novo-password').value = '';
+    }
+
+    async function criarCondominoInline() {
+      const nome = document.getElementById('novo-nome').value.trim();
+      const email = document.getElementById('novo-email').value.trim();
+      const nif = document.getElementById('novo-nif').value.trim();
+      const telefone = document.getElementById('novo-telefone').value.trim();
+      const password = document.getElementById('novo-password').value;
+
+      if (!nome || !email || !nif || !password) {
+        utils.showToast('Preencha nome, email, NIF e password do cond\u00f3mino.', 'error');
+        return;
+      }
+
+      if (password.length < 6) {
+        utils.showToast('A password deve ter pelo menos 6 caracteres.', 'error');
+        return;
+      }
+
+      try {
+        const data = await api.post('/condominos', { nome, email, password, telefone, nif });
+        utils.showToast(`Cond\u00f3mino "${data.condomino.nome}" criado com sucesso.`);
+
+        // Recarregar a lista de condóminos e seleccionar o recém-criado
+        await carregarCondominos();
+        document.getElementById('condomino_id').value = data.condomino.id;
+
+        // Esconder o formulário inline
+        esconderFormCondomino();
+      } catch (erro) {
+        utils.showToast(erro.message, 'error');
+      }
+    }
+
+    // ─── Editar fracção ───────────────────────────────────────────────────
+
+    async function editarFracao(f) {
+      document.getElementById('modal-titulo').textContent = 'Editar Frac\u00e7\u00e3o';
+      document.getElementById('fracao-id').value = f.id;
+      document.getElementById('designacao').value = f.designacao;
+      document.getElementById('tipologia').value = f.tipologia;
+      document.getElementById('area_m2').value = f.area_m2 || '';
+      document.getElementById('permilagem').value = f.permilagem;
+      esconderFormCondomino();
+      await carregarCondominos();
+      document.getElementById('condomino_id').value = f.condomino_id || '';
+      utils.openModal('modal-fracao');
+    }
+
+    // ─── Guardar fracção ──────────────────────────────────────────────────
+
+    async function guardar() {
+      const id = document.getElementById('fracao-id').value;
+      const dados = {
+        condominio_id: parseInt(document.getElementById('select-condominio').value),
+        condomino_id: document.getElementById('condomino_id').value || null,
+        designacao: document.getElementById('designacao').value,
+        tipologia: document.getElementById('tipologia').value,
+        area_m2: document.getElementById('area_m2').value || null,
+        permilagem: parseFloat(document.getElementById('permilagem').value)
+      };
+      try {
+        if (id) { await api.put(`/fracoes/${id}`, dados); utils.showToast('Frac\u00e7\u00e3o actualizada.'); }
+        else { await api.post('/fracoes', dados); utils.showToast('Frac\u00e7\u00e3o criada.'); }
+        utils.closeModal('modal-fracao');
+        carregarFracoes();
+      } catch (erro) { utils.showToast(erro.message, 'error'); }
+    }
+
+    // ─── Eliminar fracção ─────────────────────────────────────────────────
+
+    async function eliminarFracao(id) {
+      if (!await utils.confirmar('Eliminar esta frac\u00e7\u00e3o?')) return;
+      try { await api.delete(`/fracoes/${id}`); utils.showToast('Frac\u00e7\u00e3o eliminada.'); carregarFracoes(); }
+      catch (erro) { utils.showToast(erro.message, 'error'); }
+    }
+
+    init();
+  </script>
+</body>
+</html>

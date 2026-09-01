@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quotas - Edif&iacute;cio Ativo</title>
+  <link rel="stylesheet" href="../../css/variables.css">
+  <link rel="stylesheet" href="../../css/main.css">
+  <link rel="stylesheet" href="../../css/components.css">
+  <link rel="stylesheet" href="../../css/responsive.css">
+</head>
+<body>
+  <div class="app-layout">
+    <div class="app-main">
+      <header class="app-header">
+        <button class="btn-mobile-menu" id="btn-mobile-menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <h2>Quotas</h2><div class="header-actions"></div>
+      </header>
+      <main class="app-content">
+        <div class="page-header">
+          <h2>Gest&atilde;o de Quotas</h2>
+          <div class="flex items-center gap-1">
+            <select id="select-condominio" class="form-control" onchange="carregarQuotas()">
+              <option value="">Seleccione um condom&iacute;nio</option>
+            </select>
+            <button class="btn btn-primary" onclick="abrirModalEmitir()" id="btn-emitir" disabled>Emitir Quotas</button>
+          </div>
+        </div>
+
+        <!-- Filtros -->
+        <div class="card mb-2" id="filtros-card" style="display:none">
+          <div class="card-body" style="padding:var(--space-md)">
+            <div style="display:flex;gap:var(--space-md);flex-wrap:wrap;align-items:flex-end">
+              <div class="form-group" style="margin:0;flex:1;min-width:150px">
+                <label style="font-size:var(--font-size-xs)">Estado</label>
+                <select id="filtro-estado" class="form-control" onchange="filtrar()">
+                  <option value="">Todos</option>
+                  <option value="pendente">Pendente</option>
+                  <option value="paga">Paga</option>
+                  <option value="em_atraso">Em atraso</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin:0;flex:1;min-width:150px">
+                <label style="font-size:var(--font-size-xs)">Frac&ccedil;&atilde;o</label>
+                <select id="filtro-fracao" class="form-control" onchange="filtrar()">
+                  <option value="">Todas</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin:0;flex:1;min-width:150px">
+                <label style="font-size:var(--font-size-xs)">Pesquisar cond&oacute;mino</label>
+                <input type="text" id="filtro-pesquisa" class="form-control" placeholder="Nome do cond&oacute;mino..." oninput="filtrar()">
+              </div>
+              <button class="btn btn-outline btn-sm" onclick="limparFiltros()">Limpar</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resumo -->
+        <div id="resumo-quotas" class="text-muted mb-1"></div>
+
+        <div class="table-wrapper">
+          <table class="table">
+            <thead><tr><th>Frac&ccedil;&atilde;o</th><th>Cond&oacute;mino</th><th>Valor</th><th>Emiss&atilde;o</th><th>Vencimento</th><th>Estado</th><th>Ac&ccedil;&otilde;es</th></tr></thead>
+            <tbody id="tabela"><tr><td colspan="7" class="table-empty">Seleccione um condom&iacute;nio.</td></tr></tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </div>
+  <div class="modal-overlay" id="modal-emitir">
+    <div class="modal">
+      <div class="modal-header"><h3>Emitir Quotas Mensais</h3><button class="modal-close" onclick="utils.closeModal('modal-emitir')">&times;</button></div>
+      <div class="modal-body">
+        <p class="text-muted" style="margin-bottom:var(--space-lg)">As quotas ser&atilde;o calculadas automaticamente com base na permilagem de cada frac&ccedil;&atilde;o.</p>
+        <div class="form-row">
+          <div class="form-group"><label>M&ecirc;s</label>
+            <select id="mes" class="form-control">
+              <option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Mar&ccedil;o</option>
+              <option value="4">Abril</option><option value="5">Maio</option><option value="6">Junho</option>
+              <option value="7">Julho</option><option value="8">Agosto</option><option value="9">Setembro</option>
+              <option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Ano</label><input type="number" id="ano" class="form-control" value="2026" min="2020" max="2030"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="utils.closeModal('modal-emitir')">Cancelar</button>
+        <button class="btn btn-primary" onclick="emitirQuotas()">Emitir</button>
+      </div>
+    </div>
+  </div>
+  <script src="../../js/api.js"></script><script src="../../js/auth.js"></script><script src="../../js/utils.js"></script><script src="../../js/modules/adminSidebar.js"></script>
+  <script>
+    if (!auth.requireAdmin()) throw new Error('Acesso negado');
+    utils.setupSidebar();
+
+    let todasQuotas = [];
+
+    async function init() {
+      const condominios = await api.get('/condominios');
+      const select = document.getElementById('select-condominio');
+      select.innerHTML = '<option value="">Seleccione um condom\u00ednio</option>' +
+        condominios.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+      const saved = utils.getCondominioSelecionado();
+      if (saved) { select.value = saved; carregarQuotas(); }
+    }
+
+    async function carregarQuotas() {
+      const condId = document.getElementById('select-condominio').value;
+      document.getElementById('btn-emitir').disabled = !condId;
+      document.getElementById('filtros-card').style.display = condId ? 'block' : 'none';
+      if (!condId) return;
+      utils.setCondominioSelecionado(condId);
+      try {
+        todasQuotas = await api.get(`/quotas/condominio/${condId}`);
+
+        // Preencher filtro de fracções
+        const fracoes = [...new Set(todasQuotas.map(q => q.fracao?.designacao).filter(Boolean))];
+        document.getElementById('filtro-fracao').innerHTML = '<option value="">Todas</option>' +
+          fracoes.map(f => `<option value="${f}">${f}</option>`).join('');
+
+        filtrar();
+      } catch (e) { utils.showToast(e.message, 'error'); }
+    }
+
+    function filtrar() {
+      const estado = document.getElementById('filtro-estado').value;
+      const fracao = document.getElementById('filtro-fracao').value;
+      const pesquisa = document.getElementById('filtro-pesquisa').value.toLowerCase();
+
+      let filtradas = todasQuotas;
+      if (estado) filtradas = filtradas.filter(q => q.estado === estado);
+      if (fracao) filtradas = filtradas.filter(q => q.fracao?.designacao === fracao);
+      if (pesquisa) filtradas = filtradas.filter(q =>
+        q.fracao?.condomino?.nome?.toLowerCase().includes(pesquisa)
+      );
+
+      // Resumo
+      const totalValor = filtradas.reduce((s, q) => s + parseFloat(q.valor), 0);
+      const pagas = filtradas.filter(q => q.estado === 'paga').length;
+      const pendentes = filtradas.filter(q => q.estado === 'pendente').length;
+      const atraso = filtradas.filter(q => q.estado === 'em_atraso').length;
+      document.getElementById('resumo-quotas').textContent =
+        `${filtradas.length} quotas (${pagas} pagas, ${pendentes} pendentes, ${atraso} em atraso) \u2014 Total: ${utils.formatarMoeda(totalValor)}`;
+
+      renderTabela(filtradas);
+    }
+
+    function limparFiltros() {
+      document.getElementById('filtro-estado').value = '';
+      document.getElementById('filtro-fracao').value = '';
+      document.getElementById('filtro-pesquisa').value = '';
+      filtrar();
+    }
+
+    function renderTabela(quotas) {
+      const tbody = document.getElementById('tabela');
+      if (quotas.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="table-empty">Sem resultados.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = quotas.map(q => `<tr>
+        <td>${q.fracao?.designacao || '\u2014'}</td>
+        <td>${q.fracao?.condomino?.nome || '<span class="text-muted">N/A</span>'}</td>
+        <td><strong>${utils.formatarMoeda(q.valor)}</strong></td>
+        <td>${utils.formatarData(q.data_emissao)}</td>
+        <td>${utils.formatarData(q.data_vencimento)}</td>
+        <td>${utils.badgeEstadoQuota(q.estado)}</td>
+        <td>${q.estado !== 'paga' ? `<button class="btn btn-success btn-sm" onclick="pagar(${q.id})">Registar pgto.</button>` : `<div class="btn-group"><button class="btn btn-outline btn-sm" onclick="utils.descarregarRecibo(${q.id})">Recibo PDF</button><span class="text-muted" style="font-size:var(--font-size-xs);padding:var(--space-xs)">${utils.formatarData(q.data_pagamento)}</span></div>`}</td>
+      </tr>`).join('');
+    }
+
+    function abrirModalEmitir() {
+      document.getElementById('mes').value = new Date().getMonth() + 1;
+      document.getElementById('ano').value = new Date().getFullYear();
+      utils.openModal('modal-emitir');
+    }
+
+    async function emitirQuotas() {
+      const condId = document.getElementById('select-condominio').value;
+      try {
+        const data = await api.post(`/quotas/emitir/${condId}`, {
+          mes: parseInt(document.getElementById('mes').value),
+          ano: parseInt(document.getElementById('ano').value)
+        });
+        utils.showToast(data.mensagem);
+        utils.closeModal('modal-emitir');
+        carregarQuotas();
+      } catch (e) { utils.tratarErro(e); }
+    }
+
+    async function pagar(id) {
+      if (!await utils.confirmar('Registar pagamento desta quota?')) return;
+      try {
+        await api.put(`/quotas/${id}/pagar`, { data_pagamento: utils.hoje() });
+        utils.showToast('Pagamento registado.');
+        carregarQuotas();
+      } catch (e) { utils.showToast(e.message, 'error'); }
+    }
+
+    init();
+  </script>
+</body>
+</html>

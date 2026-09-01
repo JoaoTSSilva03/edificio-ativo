@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - Portal do Cond&oacute;mino</title>
+  <link rel="stylesheet" href="../../css/variables.css">
+  <link rel="stylesheet" href="../../css/main.css">
+  <link rel="stylesheet" href="../../css/components.css">
+  <link rel="stylesheet" href="../../css/responsive.css">
+</head>
+<body>
+  <div class="app-layout">
+    <div class="app-main">
+      <header class="app-header">
+        <button class="btn-mobile-menu" id="btn-mobile-menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <h2>O meu painel</h2>
+        <div class="header-actions"></div>
+      </header>
+      <main class="app-content">
+        <div class="page-header"><h2 id="saudacao">Bem-vindo</h2></div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-icon blue"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg></div>
+            <div class="stat-info"><h3 id="stat-fracoes">0</h3><p>Frac&ccedil;&otilde;es</p></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon orange"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+            <div class="stat-info"><h3 id="stat-pendentes">0</h3><p>Quotas pendentes</p></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon red"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
+            <div class="stat-info"><h3 id="stat-divida">&euro;0</h3><p>Valor em d&iacute;vida</p></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon green"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg></div>
+            <div class="stat-info"><h3 id="stat-pagas">0</h3><p>Quotas pagas</p></div>
+          </div>
+        </div>
+
+        <!-- As minhas fraccoes -->
+        <div class="card mb-2">
+          <div class="card-header"><h3>As minhas frac&ccedil;&otilde;es</h3></div>
+          <div class="card-body" id="minhas-fracoes">
+            <div class="loading-container"><div class="spinner spinner-lg"></div><p>A carregar...</p></div>
+          </div>
+        </div>
+
+        <!-- Últimos avisos -->
+        <div class="card">
+          <div class="card-header"><h3>&Uacute;ltimos avisos</h3><a href="avisos.html" class="btn btn-outline btn-sm">Ver todos</a></div>
+          <div class="card-body" id="ultimos-avisos">
+            <div class="loading-container"><div class="spinner spinner-lg"></div><p>A carregar...</p></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="../../js/api.js"></script>
+  <script src="../../js/auth.js"></script>
+  <script src="../../js/utils.js"></script>
+  <script src="../../js/modules/condominoSidebar.js"></script>
+  <script>
+    if (!auth.requireCondomino()) throw new Error('Acesso negado');
+    utils.setupSidebar();
+
+    const user = auth.getUtilizador();
+    document.getElementById('saudacao').textContent = `Bem-vindo, ${user.nome.split(' ')[0]}`;
+
+    async function carregar() {
+      try {
+        // Obter fracções e resumo financeiro
+        const dados = await api.get('/condominos/me/fracoes');
+
+        // Estatísticas
+        document.getElementById('stat-fracoes').textContent = dados.resumo.total_fracoes;
+        document.getElementById('stat-pendentes').textContent = dados.resumo.quotas_pendentes + dados.resumo.quotas_em_atraso;
+        document.getElementById('stat-divida').textContent = utils.formatarMoeda(dados.resumo.valor_em_divida);
+        document.getElementById('stat-pagas').textContent = dados.resumo.quotas_pagas;
+
+        // Fracções
+        const containerFracoes = document.getElementById('minhas-fracoes');
+        if (dados.fracoes.length === 0) {
+          containerFracoes.innerHTML = '<div class="empty-state"><h3>Sem frac&ccedil;&otilde;es associadas.</h3><p class="text-muted">Contacte o seu administrador.</p></div>';
+        } else {
+          containerFracoes.innerHTML = `
+            <table class="table">
+              <thead><tr><th>Frac&ccedil;&atilde;o</th><th>Condom&iacute;nio</th><th>Tipologia</th><th>Permilagem</th><th>Quotas pendentes</th></tr></thead>
+              <tbody>
+                ${dados.fracoes.map(f => {
+                  const pendentes = f.quotas ? f.quotas.filter(q => q.estado !== 'paga').length : 0;
+                  return `<tr>
+                    <td><strong>${f.designacao}</strong></td>
+                    <td>${f.condominio ? f.condominio.nome : '\u2014'}</td>
+                    <td>${f.tipologia}</td>
+                    <td>${f.permilagem}</td>
+                    <td>${pendentes > 0 ? `<span class="badge badge-warning">${pendentes}</span>` : '<span class="badge badge-success">0</span>'}</td>
+                  </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          `;
+        }
+
+        // Avisos dos condomínios onde tem fracções
+        const condominioIds = [...new Set(dados.fracoes.map(f => f.condominio_id))];
+        let todosAvisos = [];
+        for (const cid of condominioIds) {
+          try {
+            const avisos = await api.get(`/avisos/condominio/${cid}`);
+            todosAvisos = todosAvisos.concat(avisos);
+          } catch (e) {}
+        }
+
+        todosAvisos.sort((a, b) => new Date(b.data_publicacao) - new Date(a.data_publicacao));
+
+        const containerAvisos = document.getElementById('ultimos-avisos');
+        if (todosAvisos.length === 0) {
+          containerAvisos.innerHTML = '<div class="empty-state"><h3>Sem avisos.</h3></div>';
+        } else {
+          containerAvisos.innerHTML = todosAvisos.slice(0, 3).map(a => `
+            <div style="padding:var(--space-md) 0;border-bottom:1px solid var(--gray-100)">
+              <strong>${a.titulo}</strong>
+              <span class="text-muted" style="font-size:var(--font-size-xs);margin-left:var(--space-sm)">${utils.formatarData(a.data_publicacao)}</span>
+              <p style="margin-top:var(--space-xs);color:var(--gray-700)">${a.conteudo.substring(0, 200)}${a.conteudo.length > 200 ? '...' : ''}</p>
+            </div>
+          `).join('');
+        }
+      } catch (e) {
+        utils.showToast(e.message, 'error');
+      }
+    }
+
+    carregar();
+  </script>
+</body>
+</html>

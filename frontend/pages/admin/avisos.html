@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Avisos - Edif&iacute;cio Ativo</title>
+  <link rel="stylesheet" href="../../css/variables.css">
+  <link rel="stylesheet" href="../../css/main.css">
+  <link rel="stylesheet" href="../../css/components.css">
+  <link rel="stylesheet" href="../../css/responsive.css">
+</head>
+<body>
+  <div class="app-layout">
+    <div class="app-main">
+      <header class="app-header">
+        <button class="btn-mobile-menu" id="btn-mobile-menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <h2>Avisos</h2><div class="header-actions"></div>
+      </header>
+      <main class="app-content">
+        <div class="page-header">
+          <h2>Gerir Avisos</h2>
+          <div class="flex items-center gap-1">
+            <select id="select-condominio" class="form-control" onchange="carregar()"><option value="">Seleccione</option></select>
+            <button class="btn btn-primary" onclick="abrirModal()" id="btn-novo" disabled>+ Novo Aviso</button>
+          </div>
+        </div>
+        <div id="lista-avisos"></div>
+      </main>
+    </div>
+  </div>
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <div class="modal-header"><h3 id="modal-titulo">Novo Aviso</h3><button class="modal-close" onclick="utils.closeModal('modal')">&times;</button></div>
+      <div class="modal-body">
+        <form id="form"><input type="hidden" id="edit-id">
+          <div class="form-group"><label>T&iacute;tulo</label><input type="text" id="titulo" class="form-control" required></div>
+          <div class="form-group"><label>Conte&uacute;do</label><textarea id="conteudo" class="form-control" rows="5" required></textarea></div>
+          <div class="form-row">
+            <div class="form-group"><label>Data de publica&ccedil;&atilde;o</label><input type="date" id="data_publicacao" class="form-control" required></div>
+            <div class="form-group"><label>Visibilidade</label>
+              <select id="visivel" class="form-control"><option value="false">Rascunho (n&atilde;o vis&iacute;vel)</option><option value="true">Publicado (vis&iacute;vel)</option></select>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="utils.closeModal('modal')">Cancelar</button>
+        <button class="btn btn-primary" onclick="guardar()">Guardar</button>
+      </div>
+    </div>
+  </div>
+  <script src="../../js/api.js"></script><script src="../../js/auth.js"></script><script src="../../js/utils.js"></script><script src="../../js/modules/adminSidebar.js"></script>
+  <script>
+    if (!auth.requireAdmin()) throw new Error('Acesso negado');
+    utils.setupSidebar();
+
+    async function init() {
+      const conds = await api.get('/condominios');
+      const sel = document.getElementById('select-condominio');
+      sel.innerHTML = '<option value="">Seleccione</option>' + conds.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+      const saved = utils.getCondominioSelecionado();
+      if (saved) { sel.value = saved; carregar(); }
+    }
+
+    async function carregar() {
+      const cid = document.getElementById('select-condominio').value;
+      document.getElementById('btn-novo').disabled = !cid;
+      if (!cid) return;
+      utils.setCondominioSelecionado(cid);
+      try {
+        const avisos = await api.get(`/avisos/condominio/${cid}`);
+        const container = document.getElementById('lista-avisos');
+        if (avisos.length === 0) { container.innerHTML = '<div class="empty-state"><h3>Sem avisos.</h3></div>'; return; }
+        container.innerHTML = avisos.map(a => `
+          <div class="card" style="margin-bottom:var(--space-md)">
+            <div class="card-header">
+              <div>
+                <h3>${a.titulo}</h3>
+                <span class="text-muted" style="font-size:var(--font-size-sm)">${utils.formatarData(a.data_publicacao)}</span>
+              </div>
+              <div class="flex items-center gap-1">
+                ${a.visivel ? '<span class="badge badge-success">Publicado</span>' : '<span class="badge badge-secondary">Rascunho</span>'}
+                <button class="btn btn-outline btn-sm" onclick='editarAviso(${JSON.stringify(a)})'>Editar</button>
+                <button class="btn btn-danger btn-sm" onclick="eliminar(${a.id})">Eliminar</button>
+              </div>
+            </div>
+            <div class="card-body"><p>${a.conteudo}</p></div>
+          </div>
+        `).join('');
+      } catch (e) { utils.showToast(e.message, 'error'); }
+    }
+
+    function abrirModal() {
+      document.getElementById('modal-titulo').textContent = 'Novo Aviso';
+      document.getElementById('form').reset();
+      document.getElementById('edit-id').value = '';
+      document.getElementById('data_publicacao').value = utils.hoje();
+      utils.openModal('modal');
+    }
+
+    function editarAviso(a) {
+      document.getElementById('modal-titulo').textContent = 'Editar Aviso';
+      document.getElementById('edit-id').value = a.id;
+      document.getElementById('titulo').value = a.titulo;
+      document.getElementById('conteudo').value = a.conteudo;
+      document.getElementById('data_publicacao').value = utils.formatarDataInput(a.data_publicacao);
+      document.getElementById('visivel').value = String(a.visivel);
+      utils.openModal('modal');
+    }
+
+    async function guardar() {
+      const id = document.getElementById('edit-id').value;
+      const dados = {
+        condominio_id: parseInt(document.getElementById('select-condominio').value),
+        titulo: document.getElementById('titulo').value,
+        conteudo: document.getElementById('conteudo').value,
+        data_publicacao: document.getElementById('data_publicacao').value,
+        visivel: document.getElementById('visivel').value === 'true'
+      };
+      try {
+        if (id) { await api.put(`/avisos/${id}`, dados); utils.showToast('Aviso actualizado.'); }
+        else { await api.post('/avisos', dados); utils.showToast('Aviso criado.'); }
+        utils.closeModal('modal'); carregar();
+      } catch (e) { utils.showToast(e.message, 'error'); }
+    }
+
+    async function eliminar(id) {
+      if (!await utils.confirmar('Eliminar este aviso?')) return;
+      try { await api.delete(`/avisos/${id}`); utils.showToast('Eliminado.'); carregar(); }
+      catch (e) { utils.showToast(e.message, 'error'); }
+    }
+    init();
+  </script>
+</body>
+</html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Despesas - Edif&iacute;cio Ativo</title>
+  <link rel="stylesheet" href="../../css/variables.css">
+  <link rel="stylesheet" href="../../css/main.css">
+  <link rel="stylesheet" href="../../css/components.css">
+  <link rel="stylesheet" href="../../css/responsive.css">
+</head>
+<body>
+  <div class="app-layout">
+    <div class="app-main">
+      <header class="app-header">
+        <button class="btn-mobile-menu" id="btn-mobile-menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <h2>Despesas</h2><div class="header-actions"></div>
+      </header>
+      <main class="app-content">
+        <div class="page-header">
+          <h2>Gerir Despesas</h2>
+          <div class="flex items-center gap-1">
+            <select id="select-condominio" class="form-control" onchange="carregar()"><option value="">Seleccione</option></select>
+            <button class="btn btn-primary" onclick="abrirModal()" id="btn-nova" disabled>+ Nova Despesa</button>
+          </div>
+        </div>
+        <!-- Filtros -->
+        <div class="card mb-2" id="filtros-card" style="display:none">
+          <div class="card-body" style="padding:var(--space-md)">
+            <div style="display:flex;gap:var(--space-md);flex-wrap:wrap;align-items:flex-end">
+              <div class="form-group" style="margin:0;flex:1;min-width:150px">
+                <label style="font-size:var(--font-size-xs)">Categoria</label>
+                <select id="filtro-categoria" class="form-control" onchange="filtrar()">
+                  <option value="">Todas</option>
+                  <option value="manutencao">Manuten&ccedil;&atilde;o</option><option value="limpeza">Limpeza</option>
+                  <option value="seguros">Seguros</option><option value="electricidade">Electricidade</option>
+                  <option value="agua">&Aacute;gua</option><option value="gas">G&aacute;s</option>
+                  <option value="elevador">Elevador</option><option value="jardim">Jardim</option>
+                  <option value="seguranca">Seguran&ccedil;a</option><option value="outros">Outros</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin:0;flex:1;min-width:150px">
+                <label style="font-size:var(--font-size-xs)">Pesquisar</label>
+                <input type="text" id="filtro-pesquisa" class="form-control" placeholder="Descri&ccedil;&atilde;o..." oninput="filtrar()">
+              </div>
+              <button class="btn btn-outline btn-sm" onclick="limparFiltros()">Limpar</button>
+            </div>
+          </div>
+        </div>
+        <div id="total-despesas" class="text-muted mb-1"></div>
+        <div class="table-wrapper">
+          <table class="table">
+            <thead><tr><th>Data</th><th>Descri&ccedil;&atilde;o</th><th>Categoria</th><th>Valor</th><th>Comprovativo</th><th>Ac&ccedil;&otilde;es</th></tr></thead>
+            <tbody id="tabela"><tr><td colspan="6" class="table-empty">Seleccione um condom&iacute;nio.</td></tr></tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </div>
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <div class="modal-header"><h3 id="modal-titulo">Nova Despesa</h3><button class="modal-close" onclick="utils.closeModal('modal')">&times;</button></div>
+      <div class="modal-body">
+        <form id="form" enctype="multipart/form-data"><input type="hidden" id="edit-id">
+          <div class="form-group"><label>Descri&ccedil;&atilde;o</label><input type="text" id="descricao" class="form-control" required></div>
+          <div class="form-row">
+            <div class="form-group"><label>Categoria</label>
+              <select id="categoria" class="form-control" required>
+                <option value="manutencao">Manuten&ccedil;&atilde;o</option><option value="limpeza">Limpeza</option>
+                <option value="seguros">Seguros</option><option value="electricidade">Electricidade</option>
+                <option value="agua">&Aacute;gua</option><option value="gas">G&aacute;s</option>
+                <option value="elevador">Elevador</option><option value="jardim">Jardim</option>
+                <option value="seguranca">Seguran&ccedil;a</option><option value="outros">Outros</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Valor (&euro;)</label><input type="number" id="valor" class="form-control" step="0.01" min="0.01" required></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>Data</label><input type="date" id="data_despesa" class="form-control" required></div>
+            <div class="form-group"><label>Comprovativo</label><input type="file" id="comprovativo" class="form-control" accept=".jpg,.jpeg,.png,.pdf"></div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="utils.closeModal('modal')">Cancelar</button>
+        <button class="btn btn-primary" onclick="guardar()">Guardar</button>
+      </div>
+    </div>
+  </div>
+  <script src="../../js/api.js"></script><script src="../../js/auth.js"></script><script src="../../js/utils.js"></script><script src="../../js/modules/adminSidebar.js"></script>
+  <script>
+    if (!auth.requireAdmin()) throw new Error('Acesso negado');
+    utils.setupSidebar();
+
+    let todasDespesas = [];
+
+    async function init() {
+      const conds = await api.get('/condominios');
+      const sel = document.getElementById('select-condominio');
+      sel.innerHTML = '<option value="">Seleccione</option>' + conds.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+      const saved = utils.getCondominioSelecionado();
+      if (saved) { sel.value = saved; carregar(); }
+    }
+
+    async function carregar() {
+      const cid = document.getElementById('select-condominio').value;
+      document.getElementById('btn-nova').disabled = !cid;
+      document.getElementById('filtros-card').style.display = cid ? 'block' : 'none';
+      if (!cid) return;
+      utils.setCondominioSelecionado(cid);
+      try {
+        todasDespesas = await api.get(`/despesas/condominio/${cid}`);
+        filtrar();
+      } catch (e) { utils.showToast(e.message, 'error'); }
+    }
+
+    function filtrar() {
+      const categoria = document.getElementById('filtro-categoria').value;
+      const pesquisa = document.getElementById('filtro-pesquisa').value.toLowerCase();
+      let filtradas = todasDespesas;
+      if (categoria) filtradas = filtradas.filter(d => d.categoria === categoria);
+      if (pesquisa) filtradas = filtradas.filter(d => d.descricao.toLowerCase().includes(pesquisa));
+      const total = filtradas.reduce((s, d) => s + parseFloat(d.valor), 0);
+      document.getElementById('total-despesas').textContent = `${filtradas.length} despesas \u2014 Total: ${utils.formatarMoeda(total)}`;
+      renderTabela(filtradas);
+    }
+
+    function limparFiltros() {
+      document.getElementById('filtro-categoria').value = '';
+      document.getElementById('filtro-pesquisa').value = '';
+      filtrar();
+    }
+
+    function renderTabela(despesas) {
+      const tbody = document.getElementById('tabela');
+      if (despesas.length === 0) { tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Sem resultados.</td></tr>'; return; }
+      tbody.innerHTML = despesas.map(d => `<tr>
+        <td>${utils.formatarData(d.data_despesa)}</td><td>${d.descricao}</td>
+        <td><span class="badge badge-secondary">${utils.formatarCategoria(d.categoria)}</span></td>
+        <td><strong>${utils.formatarMoeda(d.valor)}</strong></td>
+        <td>${d.comprovativo_url ? '<a href="http://localhost:5000' + d.comprovativo_url + '" target="_blank">Ver</a>' : '\u2014'}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="eliminar(${d.id})">Eliminar</button></td>
+      </tr>`).join('');
+    }
+
+    function abrirModal() {
+      document.getElementById('form').reset();
+      document.getElementById('edit-id').value = '';
+      document.getElementById('data_despesa').value = utils.hoje();
+      utils.openModal('modal');
+    }
+
+    async function guardar() {
+      const formData = new FormData();
+      formData.append('condominio_id', document.getElementById('select-condominio').value);
+      formData.append('descricao', document.getElementById('descricao').value);
+      formData.append('categoria', document.getElementById('categoria').value);
+      formData.append('valor', document.getElementById('valor').value);
+      formData.append('data_despesa', document.getElementById('data_despesa').value);
+      const file = document.getElementById('comprovativo').files[0];
+      if (file) formData.append('comprovativo', file);
+      try {
+        await api.upload('/despesas', formData);
+        utils.showToast('Despesa registada.');
+        utils.closeModal('modal'); carregar();
+      } catch (e) { utils.tratarErro(e); }
+    }
+
+    async function eliminar(id) {
+      if (!await utils.confirmar('Eliminar esta despesa?')) return;
+      try { await api.delete(`/despesas/${id}`); utils.showToast('Eliminada.'); carregar(); }
+      catch (e) { utils.showToast(e.message, 'error'); }
+    }
+    init();
+  </script>
+</body>
+</html>

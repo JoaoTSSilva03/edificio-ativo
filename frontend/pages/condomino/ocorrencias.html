@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ocorr&ecirc;ncias - Portal do Cond&oacute;mino</title>
+  <link rel="stylesheet" href="../../css/variables.css">
+  <link rel="stylesheet" href="../../css/main.css">
+  <link rel="stylesheet" href="../../css/components.css">
+  <link rel="stylesheet" href="../../css/responsive.css">
+</head>
+<body>
+  <div class="app-layout">
+    <div class="app-main">
+      <header class="app-header">
+        <button class="btn-mobile-menu" id="btn-mobile-menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <h2>Ocorr&ecirc;ncias</h2><div class="header-actions"></div>
+      </header>
+      <main class="app-content">
+        <div class="page-header">
+          <h2>As minhas ocorr&ecirc;ncias</h2>
+          <button class="btn btn-primary" onclick="abrirModal()" id="btn-nova">+ Reportar Ocorr&ecirc;ncia</button>
+        </div>
+        <div class="table-wrapper">
+          <table class="table">
+            <thead><tr><th>T&iacute;tulo</th><th>Condom&iacute;nio</th><th>Prioridade</th><th>Estado</th><th>Data</th><th>Detalhes</th></tr></thead>
+            <tbody id="tabela"><tr><td colspan="6" class="table-empty">A carregar...</td></tr></tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <div class="modal-header"><h3>Reportar Ocorr&ecirc;ncia</h3><button class="modal-close" onclick="utils.closeModal('modal')">&times;</button></div>
+      <div class="modal-body">
+        <form id="form">
+          <div class="form-group">
+            <label>Condom&iacute;nio</label>
+            <select id="condominio_id" class="form-control" required>
+              <option value="">Seleccione o condom&iacute;nio</option>
+            </select>
+          </div>
+          <div class="form-group"><label>T&iacute;tulo</label><input type="text" id="titulo" class="form-control" placeholder="Resumo do problema" required></div>
+          <div class="form-group"><label>Descri&ccedil;&atilde;o</label><textarea id="descricao" class="form-control" rows="4" placeholder="Descreva o problema com detalhe" required></textarea></div>
+          <div class="form-group"><label>Prioridade</label>
+            <select id="prioridade" class="form-control">
+              <option value="baixa">Baixa - n&atilde;o urgente</option>
+              <option value="media" selected>M&eacute;dia - requer aten&ccedil;&atilde;o</option>
+              <option value="alta">Alta - urgente</option>
+            </select>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="utils.closeModal('modal')">Cancelar</button>
+        <button class="btn btn-primary" onclick="submeter()">Submeter</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-detalhe">
+    <div class="modal">
+      <div class="modal-header"><h3 id="detalhe-titulo"></h3><button class="modal-close" onclick="utils.closeModal('modal-detalhe')">&times;</button></div>
+      <div class="modal-body" id="detalhe-corpo"></div>
+      <div class="modal-footer"><button class="btn btn-outline" onclick="utils.closeModal('modal-detalhe')">Fechar</button></div>
+    </div>
+  </div>
+
+  <script src="../../js/api.js"></script><script src="../../js/auth.js"></script><script src="../../js/utils.js"></script><script src="../../js/modules/condominoSidebar.js"></script>
+  <script>
+    if (!auth.requireCondomino()) throw new Error('Acesso negado');
+    utils.setupSidebar();
+
+    let meusCondominios = [];
+
+    async function carregar() {
+      try {
+        // Obter fracções para saber em que condomínios estou
+        const dados = await api.get('/condominos/me/fracoes');
+        const condominiosMap = {};
+        dados.fracoes.forEach(f => {
+          if (f.condominio) {
+            condominiosMap[f.condominio.id] = f.condominio.nome;
+          }
+        });
+        meusCondominios = Object.entries(condominiosMap).map(([id, nome]) => ({ id, nome }));
+
+        // Preencher selector no modal
+        const select = document.getElementById('condominio_id');
+        select.innerHTML = '<option value="">Seleccione o condom\u00ednio</option>' +
+          meusCondominios.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+
+        // Obter ocorrências
+        const ocorrencias = await api.get('/ocorrencias/minhas');
+        const tbody = document.getElementById('tabela');
+
+        if (ocorrencias.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Sem ocorr&ecirc;ncias. Use o bot&atilde;o acima para reportar um problema.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = ocorrencias.map(o => `<tr>
+          <td><strong>${o.titulo}</strong></td>
+          <td>${o.condominio?.nome || condominiosMap[o.condominio_id] || '\u2014'}</td>
+          <td>${utils.badgePrioridade(o.prioridade)}</td>
+          <td>${utils.badgeEstadoOcorrencia(o.estado)}</td>
+          <td>${utils.formatarData(o.created_at)}</td>
+          <td><button class="btn btn-outline btn-sm" onclick='verDetalhe(${JSON.stringify(o)})'>Ver</button></td>
+        </tr>`).join('');
+
+      } catch (e) { utils.showToast(e.message, 'error'); }
+    }
+
+    function abrirModal() {
+      if (meusCondominios.length === 0) {
+        utils.showToast('N\u00e3o tem frac\u00e7\u00f5es associadas. Contacte o administrador.', 'error');
+        return;
+      }
+      document.getElementById('form').reset();
+      utils.openModal('modal');
+    }
+
+    function verDetalhe(o) {
+      document.getElementById('detalhe-titulo').textContent = o.titulo;
+      document.getElementById('detalhe-corpo').innerHTML = `
+        <p><strong>Condom&iacute;nio:</strong> ${o.condominio?.nome || '\u2014'}</p>
+        <p><strong>Prioridade:</strong> ${utils.badgePrioridade(o.prioridade)}</p>
+        <p><strong>Estado:</strong> ${utils.badgeEstadoOcorrencia(o.estado)}</p>
+        <p><strong>Reportada em:</strong> ${utils.formatarData(o.created_at)}</p>
+        ${o.updated_at !== o.created_at ? `<p><strong>&Uacute;ltima actualiza&ccedil;&atilde;o:</strong> ${utils.formatarData(o.updated_at)}</p>` : ''}
+        <hr style="margin:var(--space-md) 0;border:none;border-top:1px solid var(--gray-200)">
+        <p style="white-space:pre-wrap">${o.descricao}</p>
+      `;
+      utils.openModal('modal-detalhe');
+    }
+
+    async function submeter() {
+      try {
+        await api.post('/ocorrencias', {
+          condominio_id: parseInt(document.getElementById('condominio_id').value),
+          titulo: document.getElementById('titulo').value,
+          descricao: document.getElementById('descricao').value,
+          prioridade: document.getElementById('prioridade').value
+        });
+        utils.showToast('Ocorr\u00eancia reportada com sucesso.');
+        utils.closeModal('modal');
+        carregar();
+      } catch (e) { utils.tratarErro(e); }
+    }
+
+    carregar();
+  </script>
+</body>
+</html>
