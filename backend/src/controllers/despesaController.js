@@ -1,16 +1,29 @@
 const { Despesa, Condominio } = require('../models');
 const multer = require('multer');
 const path = require('path');
+const fs = require('fs');
+
+// A pasta não vai para o git, por isso é criada aqui se faltar
+const PASTA_UPLOADS = path.join(__dirname, '../../uploads');
+fs.mkdirSync(PASTA_UPLOADS, { recursive: true });
+
+const apagarFicheiro = (ficheiro) => {
+  if (ficheiro) fs.unlink(ficheiro, () => {});
+};
+
+const caminhoComprovativo = (despesa) => despesa.comprovativo_url
+  ? path.join(PASTA_UPLOADS, path.basename(despesa.comprovativo_url))
+  : null;
 
 // ─── Configuração do Multer para upload de comprovativos ────────────────────
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    cb(null, path.join(__dirname, '../../uploads'));
+    cb(null, PASTA_UPLOADS);
   },
   filename: (req, file, cb) => {
     const nomeUnico = `${Date.now()}-${Math.round(Math.random() * 1E9)}`;
-    const extensao = path.extname(file.originalname);
+    const extensao = path.extname(file.originalname).toLowerCase();
     cb(null, `${nomeUnico}${extensao}`);
   }
 });
@@ -19,13 +32,14 @@ const upload = multer({
   storage,
   limits: { fileSize: 5 * 1024 * 1024 }, // 5MB máximo
   fileFilter: (req, file, cb) => {
-    const tiposPermitidos = /jpeg|jpg|png|pdf/;
-    const extensao = tiposPermitidos.test(path.extname(file.originalname).toLowerCase());
-    const mimetype = tiposPermitidos.test(file.mimetype);
+    const extensao = ['.jpeg', '.jpg', '.png', '.pdf'].includes(path.extname(file.originalname).toLowerCase());
+    const mimetype = ['image/jpeg', 'image/png', 'application/pdf'].includes(file.mimetype);
     if (extensao && mimetype) {
       cb(null, true);
     } else {
-      cb(new Error('Formato de ficheiro não suportado. Apenas JPEG, PNG e PDF.'));
+      const erro = new Error('Formato de ficheiro não suportado. Apenas JPEG, PNG e PDF.');
+      erro.statusCode = 400;
+      cb(erro);
     }
   }
 });
@@ -72,6 +86,7 @@ const criar = async (req, res, next) => {
     });
 
     if (!condominio) {
+      apagarFicheiro(req.file?.path);
       return res.status(404).json({
         erro: 'Condomínio não encontrado.'
       });
@@ -91,6 +106,7 @@ const criar = async (req, res, next) => {
       despesa
     });
   } catch (erro) {
+    apagarFicheiro(req.file?.path);
     next(erro);
   }
 };
@@ -107,12 +123,15 @@ const actualizar = async (req, res, next) => {
     });
 
     if (!despesa || despesa.condominio.administrador_id !== req.utilizador.id) {
+      apagarFicheiro(req.file?.path);
       return res.status(404).json({
         erro: 'Despesa não encontrada.'
       });
     }
 
     const { descricao, categoria, valor, data_despesa } = req.body;
+
+    const ficheiroAntigo = caminhoComprovativo(despesa);
 
     await despesa.update({
       descricao: descricao || despesa.descricao,
@@ -122,11 +141,14 @@ const actualizar = async (req, res, next) => {
       comprovativo_url: req.file ? `/uploads/${req.file.filename}` : despesa.comprovativo_url
     });
 
+    if (req.file) apagarFicheiro(ficheiroAntigo);
+
     res.json({
       mensagem: 'Despesa actualizada com sucesso.',
       despesa
     });
   } catch (erro) {
+    apagarFicheiro(req.file?.path);
     next(erro);
   }
 };
@@ -148,7 +170,9 @@ const eliminar = async (req, res, next) => {
       });
     }
 
+    const ficheiro = caminhoComprovativo(despesa);
     await despesa.destroy();
+    apagarFicheiro(ficheiro);
 
     res.json({
       mensagem: 'Despesa eliminada com sucesso.'
@@ -158,4 +182,30 @@ const eliminar = async (req, res, next) => {
   }
 };
 
-module.exports = { listar, criar, actualizar, eliminar, upload };
+// ─── Descarregar comprovativo ───────────────────────────────────────────────
+
+const comprovativo = async (req, res, next) => {
+  try {
+    const despesa = await Despesa.findByPk(req.params.id, {
+      include: [{
+        model: Condominio,
+        as: 'condominio'
+      }]
+    });
+    const ficheiro = despesa && despesa.condominio.administrador_id === req.utilizador.id
+      ? caminhoComprovativo(despesa)
+      : null;
+
+    if (!ficheiro || !fs.existsSync(ficheiro)) {
+      return res.status(404).json({
+        erro: 'Comprovativo não encontrado.'
+      });
+    }
+
+    res.sendFile(ficheiro);
+  } catch (erro) {
+    next(erro);
+  }
+};
+
+module.exports = { listar, comprovativo, criar, actualizar, eliminar, upload };

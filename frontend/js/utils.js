@@ -1,6 +1,13 @@
 // ─── Formatação ─────────────────────────────────────────────────────────────
 
 const utils = {
+  // Escapar texto antes de o inserir em HTML (evita injecção de código)
+  esc(valor) {
+    return String(valor ?? '').replace(/[&<>"']/g, c => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+  },
+
   // Formatar valor em euros
   formatarMoeda(valor) {
     return new Intl.NumberFormat('pt-PT', {
@@ -41,7 +48,7 @@ const utils = {
     const toast = document.createElement('div');
     toast.className = `toast toast-${tipo}`;
     toast.innerHTML = `
-      <span>${mensagem}</span>
+      <span>${this.esc(mensagem)}</span>
       <button class="toast-close" onclick="this.parentElement.remove()">&times;</button>
     `;
 
@@ -272,12 +279,34 @@ const utils = {
     }
   },
 
+  // ─── Comprovativo de despesa ──────────────────────────────────────────────
+
+  async verComprovativo(despesaId) {
+    // Abrir já a janela: depois do pedido o browser bloqueava o pop-up
+    const janela = window.open('', '_blank');
+    try {
+      const response = await fetch(`${API_URL}/despesas/${despesaId}/comprovativo`, {
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.erro || 'Erro ao abrir o comprovativo.');
+      }
+      const url = window.URL.createObjectURL(await response.blob());
+      if (janela) janela.location.href = url;
+      setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+    } catch (erro) {
+      if (janela) janela.close();
+      this.showToast(erro.message, 'error');
+    }
+  },
+
   // ─── Download de recibo PDF ───────────────────────────────────────────────
 
   async descarregarRecibo(quotaId) {
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch(`http://localhost:5000/api/recibos/${quotaId}`, {
+      const response = await fetch(`${API_URL}/recibos/${quotaId}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
 

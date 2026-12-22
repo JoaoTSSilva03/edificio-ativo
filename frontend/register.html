@@ -96,7 +96,7 @@
         window.location.href = 'pages/admin/dashboard.html';
       } catch (erro) {
         document.getElementById('alert-container').innerHTML =
-          `<div class="alert alert-danger">${erro.message}</div>`;
+          `<div class="alert alert-danger">${utils.esc(erro.message)}</div>`;
         btn.disabled = false;
         btn.textContent = 'Criar conta';
       }

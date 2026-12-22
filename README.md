@@ -58,6 +58,15 @@ python3 -m http.server 3000
 
 Depois abre `http://localhost:3000` no navegador.
 
+## Testes
+
+```bash
+cd backend
+npm test
+```
+
+Os testes usam uma base de dados SQLite em memória e não precisam do PostgreSQL.
+
 ## Notas
 
 Este projeto foi desenvolvido em contexto académico e está preparado para execução local. A sincronização da base de dados usa `sequelize.sync({ alter: true })`, não um sistema formal de migrações. Antes de uma utilização em produção seria necessário reforçar permissões, validações, gestão de ficheiros e configuração de alojamento.

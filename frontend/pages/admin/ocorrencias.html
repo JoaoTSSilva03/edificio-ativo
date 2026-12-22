@@ -78,7 +78,7 @@
     async function init() {
       const conds = await api.get('/condominios');
       const sel = document.getElementById('select-condominio');
-      sel.innerHTML = '<option value="">Seleccione</option>' + conds.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+      sel.innerHTML = '<option value="">Seleccione</option>' + conds.map(c => `<option value="${c.id}">${utils.esc(c.nome)}</option>`).join('');
       const saved = utils.getCondominioSelecionado();
       if (saved) { sel.value = saved; carregar(); }
     }
@@ -124,24 +124,24 @@
       const tbody = document.getElementById('tabela');
       if (ocorrencias.length === 0) { tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Sem resultados.</td></tr>'; return; }
       tbody.innerHTML = ocorrencias.map(o => `<tr>
-        <td><strong>${o.titulo}</strong></td>
-        <td>${o.condomino?.nome || '\u2014'}</td>
+        <td><strong>${utils.esc(o.titulo)}</strong></td>
+        <td>${utils.esc(o.condomino?.nome) || '\u2014'}</td>
         <td>${utils.badgePrioridade(o.prioridade)}</td>
         <td>${utils.badgeEstadoOcorrencia(o.estado)}</td>
         <td>${utils.formatarData(o.created_at)}</td>
-        <td><button class="btn btn-outline btn-sm" onclick='verDetalhe(${JSON.stringify(o)})'>Ver</button></td>
+        <td><button class="btn btn-outline btn-sm" onclick='verDetalhe(${utils.esc(JSON.stringify(o))})'>Ver</button></td>
       </tr>`).join('');
     }
 
     function verDetalhe(o) {
       document.getElementById('modal-titulo').textContent = o.titulo;
       document.getElementById('modal-conteudo').innerHTML = `
-        <p><strong>Reportado por:</strong> ${o.condomino?.nome || '\u2014'} ${o.condomino?.email ? '(' + o.condomino.email + ')' : ''}</p>
+        <p><strong>Reportado por:</strong> ${utils.esc(o.condomino?.nome) || '\u2014'} ${o.condomino?.email ? '(' + utils.esc(o.condomino.email) + ')' : ''}</p>
         <p><strong>Prioridade:</strong> ${utils.badgePrioridade(o.prioridade)}</p>
         <p><strong>Estado:</strong> ${utils.badgeEstadoOcorrencia(o.estado)}</p>
         <p><strong>Data:</strong> ${utils.formatarData(o.created_at)}</p>
         <hr style="margin:var(--space-md) 0;border:none;border-top:1px solid var(--gray-200)">
-        <p style="white-space:pre-wrap">${o.descricao}</p>
+        <p style="white-space:pre-wrap">${utils.esc(o.descricao)}</p>
       `;
       let acoes = '<button class="btn btn-outline" onclick="utils.closeModal(\'modal-detalhe\')">Fechar</button>';
       if (o.estado === 'aberta') acoes = `<button class="btn btn-warning" onclick="mudarEstado(${o.id},'em_analise')">Marcar em an\u00e1lise</button>` + acoes;

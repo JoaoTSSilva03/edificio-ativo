@@ -24,7 +24,8 @@ const registarAdmin = async (req, res, next) => {
 
     // Verificar se o email já existe (admin ou condómino)
     const adminExistente = await Administrador.findOne({ where: { email } });
-    if (adminExistente) {
+    const condominoExistente = await Condomino.findOne({ where: { email } });
+    if (adminExistente || condominoExistente) {
       return res.status(409).json({
         erro: 'Este email já está registado.'
       });

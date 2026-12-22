@@ -75,7 +75,7 @@
         // Preencher filtro de fracções
         const filtro = document.getElementById('filtro-fracao');
         filtro.innerHTML = '<option value="">Todas as frac\u00e7\u00f5es</option>' +
-          dados.fracoes.map(f => `<option value="${f.id}">${f.designacao} - ${f.condominio?.nome || ''}</option>`).join('');
+          dados.fracoes.map(f => `<option value="${f.id}">${utils.esc(f.designacao)} - ${utils.esc(f.condominio?.nome) || ''}</option>`).join('');
 
         // Construir lista completa de quotas com info da fracção
         todasQuotas = [];
@@ -117,8 +117,8 @@
         return;
       }
       tbody.innerHTML = quotas.map(q => `<tr>
-        <td><strong>${q.fracao_designacao}</strong></td>
-        <td>${q.condominio_nome}</td>
+        <td><strong>${utils.esc(q.fracao_designacao)}</strong></td>
+        <td>${utils.esc(q.condominio_nome)}</td>
         <td>${utils.formatarMoeda(q.valor)}</td>
         <td>${utils.formatarData(q.data_emissao)}</td>
         <td>${utils.formatarData(q.data_vencimento)}</td>

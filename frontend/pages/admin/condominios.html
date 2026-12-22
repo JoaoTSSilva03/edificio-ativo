@@ -126,15 +126,15 @@
 
         tbody.innerHTML = condominios.map(c => `
           <tr>
-            <td><strong>${c.nome}</strong></td>
-            <td>${c.morada}</td>
-            <td>${c.localidade}</td>
+            <td><strong>${utils.esc(c.nome)}</strong></td>
+            <td>${utils.esc(c.morada)}</td>
+            <td>${utils.esc(c.localidade)}</td>
             <td>${c.fracoes?.length || 0}</td>
             <td>${utils.formatarMoeda(c.valor_base_mensal)}</td>
             <td>
               <div class="table-actions">
                 <button class="btn btn-outline btn-sm" onclick="editar(${c.id})">Editar</button>
-                <button class="btn btn-danger btn-sm" onclick="eliminar(${c.id}, '${c.nome}')">Eliminar</button>
+                <button class="btn btn-danger btn-sm" onclick="eliminar(${c.id}, ${utils.esc(JSON.stringify(c.nome))})">Eliminar</button>
               </div>
             </td>
           </tr>

@@ -202,9 +202,9 @@
               <thead><tr><th>Cond&oacute;mino</th><th>Frac&ccedil;&atilde;o</th><th>Condom&iacute;nio</th><th>Valor</th><th>Vencimento</th><th>Ac&ccedil;&atilde;o</th></tr></thead>
               <tbody>
                 ${quotasAtraso.slice(0, 10).map(q => `<tr>
-                  <td>${q.fracao?.condomino?.nome || '<span class="text-muted">N/A</span>'}</td>
-                  <td>${q.fracao?.designacao || '\u2014'}</td>
-                  <td>${q.condominio_nome}</td>
+                  <td>${utils.esc(q.fracao?.condomino?.nome) || '<span class="text-muted">N/A</span>'}</td>
+                  <td>${utils.esc(q.fracao?.designacao) || '\u2014'}</td>
+                  <td>${utils.esc(q.condominio_nome)}</td>
                   <td><strong class="text-danger">${utils.formatarMoeda(q.valor)}</strong></td>
                   <td>${utils.formatarData(q.data_vencimento)}</td>
                   <td><button class="btn btn-success btn-sm" onclick="pagar(${q.id})">Registar pgto.</button></td>
@@ -235,9 +235,9 @@
               <thead><tr><th>T&iacute;tulo</th><th>Condom&iacute;nio</th><th>Reportado por</th><th>Prioridade</th><th>Estado</th></tr></thead>
               <tbody>
                 ${todasOcorrencias.slice(0, 5).map(o => `<tr>
-                  <td>${o.titulo}</td>
-                  <td>${o.condominio_nome}</td>
-                  <td>${o.condomino?.nome || '\u2014'}</td>
+                  <td>${utils.esc(o.titulo)}</td>
+                  <td>${utils.esc(o.condominio_nome)}</td>
+                  <td>${utils.esc(o.condomino?.nome) || '\u2014'}</td>
                   <td>${utils.badgePrioridade(o.prioridade)}</td>
                   <td>${utils.badgeEstadoOcorrencia(o.estado)}</td>
                 </tr>`).join('')}

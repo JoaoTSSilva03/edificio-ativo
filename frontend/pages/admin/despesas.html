@@ -97,7 +97,7 @@
     async function init() {
       const conds = await api.get('/condominios');
       const sel = document.getElementById('select-condominio');
-      sel.innerHTML = '<option value="">Seleccione</option>' + conds.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+      sel.innerHTML = '<option value="">Seleccione</option>' + conds.map(c => `<option value="${c.id}">${utils.esc(c.nome)}</option>`).join('');
       const saved = utils.getCondominioSelecionado();
       if (saved) { sel.value = saved; carregar(); }
     }
@@ -135,10 +135,10 @@
       const tbody = document.getElementById('tabela');
       if (despesas.length === 0) { tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Sem resultados.</td></tr>'; return; }
       tbody.innerHTML = despesas.map(d => `<tr>
-        <td>${utils.formatarData(d.data_despesa)}</td><td>${d.descricao}</td>
+        <td>${utils.formatarData(d.data_despesa)}</td><td>${utils.esc(d.descricao)}</td>
         <td><span class="badge badge-secondary">${utils.formatarCategoria(d.categoria)}</span></td>
         <td><strong>${utils.formatarMoeda(d.valor)}</strong></td>
-        <td>${d.comprovativo_url ? '<a href="http://localhost:5000' + d.comprovativo_url + '" target="_blank">Ver</a>' : '\u2014'}</td>
+        <td>${d.comprovativo_url ? `<button class="btn btn-outline btn-sm" onclick="utils.verComprovativo(${d.id})">Ver</button>` : '\u2014'}</td>
         <td><button class="btn btn-danger btn-sm" onclick="eliminar(${d.id})">Eliminar</button></td>
       </tr>`).join('');
     }

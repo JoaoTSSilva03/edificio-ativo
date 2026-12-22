@@ -1,4 +1,5 @@
 const { Fracao, Condominio, Condomino } = require('../models');
+const { podeVerCondomino } = require('../utils/acesso');
 
 // ─── Listar fracções de um condomínio ───────────────────────────────────────
 
@@ -63,6 +64,10 @@ const criar = async (req, res, next) => {
       });
     }
 
+    if (condomino_id && !await podeVerCondomino(req.utilizador.id, condomino_id)) {
+      return res.status(404).json({ erro: 'Condómino não encontrado.' });
+    }
+
     // Verificar se a soma das permilagens não excede 1000
     const fracoesExistentes = await Fracao.findAll({
       where: { condominio_id }
@@ -115,6 +120,10 @@ const actualizar = async (req, res, next) => {
 
     const { condomino_id, designacao, tipologia, area_m2, permilagem } = req.body;
 
+    if (condomino_id && !await podeVerCondomino(req.utilizador.id, condomino_id)) {
+      return res.status(404).json({ erro: 'Condómino não encontrado.' });
+    }
+
     // Se a permilagem mudou, verificar a soma
     if (permilagem && parseFloat(permilagem) !== parseFloat(fracao.permilagem)) {
       const outrasFracoes = await Fracao.findAll({
@@ -133,7 +142,7 @@ const actualizar = async (req, res, next) => {
     }
 
     await fracao.update({
-      condomino_id: condomino_id !== undefined ? condomino_id : fracao.condomino_id,
+      condomino_id: condomino_id !== undefined ? (condomino_id || null) : fracao.condomino_id,
       designacao: designacao || fracao.designacao,
       tipologia: tipologia || fracao.tipologia,
       area_m2: area_m2 !== undefined ? area_m2 : fracao.area_m2,

@@ -72,11 +72,11 @@
         const tbody = document.getElementById('tabela');
         if (condominos.length === 0) { tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Sem cond\u00f3minos.</td></tr>'; return; }
         tbody.innerHTML = condominos.map(c => `<tr>
-          <td><strong>${c.nome}</strong></td><td>${c.email}</td><td>${c.telefone || '\u2014'}</td><td>${c.nif}</td>
+          <td><strong>${utils.esc(c.nome)}</strong></td><td>${utils.esc(c.email)}</td><td>${utils.esc(c.telefone) || '\u2014'}</td><td>${utils.esc(c.nif)}</td>
           <td>${c.fracoes?.length || 0}</td>
           <td><div class="table-actions">
-            <button class="btn btn-outline btn-sm" onclick='editar(${JSON.stringify({id:c.id,nome:c.nome,email:c.email,telefone:c.telefone,nif:c.nif})})'>Editar</button>
-            <button class="btn btn-danger btn-sm" onclick="eliminar(${c.id},'${c.nome}')">Eliminar</button>
+            <button class="btn btn-outline btn-sm" onclick='editar(${utils.esc(JSON.stringify({id:c.id,nome:c.nome,email:c.email,telefone:c.telefone,nif:c.nif}))})'>Editar</button>
+            <button class="btn btn-danger btn-sm" onclick="eliminar(${c.id},${utils.esc(JSON.stringify(c.nome))})">Eliminar</button>
           </div></td></tr>`).join('');
       } catch (e) { utils.showToast(e.message, 'error'); }
     }
