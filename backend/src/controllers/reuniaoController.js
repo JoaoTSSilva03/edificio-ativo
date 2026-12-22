@@ -1,5 +1,9 @@
-const { Reuniao, PontoOrdemTrabalhos, PresencaReuniao, Condominio, Condomino, Fracao } = require('../models');
-const { Op } = require('sequelize');
+const { sequelize, Reuniao, PontoOrdemTrabalhos, PresencaReuniao, Condominio, Condomino, Fracao } = require('../models');
+const { podeVerCondominio } = require('../utils/acesso');
+
+// Os condóminos vêem quem vai à reunião, mas não o email dos vizinhos
+const atributosPresenca = (utilizador) =>
+  utilizador.tipo === 'administrador' ? ['id', 'nome', 'email'] : ['id', 'nome'];
 
 // ─── Listar reuniões de um condomínio ───────────────────────────────────────
 
@@ -8,11 +12,8 @@ const listarPorCondominio = async (req, res, next) => {
     const condominioId = req.params.condominioId;
 
     // Verificar acesso
-    if (req.utilizador.tipo === 'administrador') {
-      const condo = await Condominio.findOne({
-        where: { id: condominioId, administrador_id: req.utilizador.id }
-      });
-      if (!condo) return res.status(404).json({ erro: 'Condomínio não encontrado.' });
+    if (!await podeVerCondominio(req.utilizador, condominioId)) {
+      return res.status(404).json({ erro: 'Condomínio não encontrado.' });
     }
 
     const reunioes = await Reuniao.findAll({
@@ -21,7 +22,7 @@ const listarPorCondominio = async (req, res, next) => {
         { model: PontoOrdemTrabalhos, as: 'pontos', order: [['numero', 'ASC']] },
         {
           model: PresencaReuniao, as: 'presencas',
-          include: [{ model: Condomino, as: 'condomino', attributes: ['id', 'nome', 'email'] }]
+          include: [{ model: Condomino, as: 'condomino', attributes: atributosPresenca(req.utilizador) }]
         }
       ],
       order: [['data_reuniao', 'DESC'], [{ model: PontoOrdemTrabalhos, as: 'pontos' }, 'numero', 'ASC']]
@@ -41,13 +42,15 @@ const obter = async (req, res, next) => {
         { model: PontoOrdemTrabalhos, as: 'pontos', order: [['numero', 'ASC']] },
         {
           model: PresencaReuniao, as: 'presencas',
-          include: [{ model: Condomino, as: 'condomino', attributes: ['id', 'nome', 'email'] }]
+          include: [{ model: Condomino, as: 'condomino', attributes: atributosPresenca(req.utilizador) }]
         }
       ],
       order: [[{ model: PontoOrdemTrabalhos, as: 'pontos' }, 'numero', 'ASC']]
     });
 
-    if (!reuniao) return res.status(404).json({ erro: 'Reunião não encontrada.' });
+    if (!reuniao || !await podeVerCondominio(req.utilizador, reuniao.condominio_id)) {
+      return res.status(404).json({ erro: 'Reunião não encontrada.' });
+    }
 
     res.json(reuniao);
   } catch (erro) { next(erro); }
@@ -70,20 +73,22 @@ const criar = async (req, res, next) => {
     }
 
     // Criar reunião
-    const reuniao = await Reuniao.create({
-      condominio_id, titulo, data_reuniao, local,
-      observacoes: observacoes || null,
-      estado: 'agendada'
-    });
+    const reuniao = await sequelize.transaction(async (transaction) => {
+      const nova = await Reuniao.create({
+        condominio_id, titulo, data_reuniao, local,
+        observacoes: observacoes || null,
+        estado: 'agendada'
+      }, { transaction });
 
-    // Criar pontos da ordem de trabalhos
-    for (let i = 0; i < pontos.length; i++) {
-      await PontoOrdemTrabalhos.create({
-        reuniao_id: reuniao.id,
+      // Criar pontos da ordem de trabalhos
+      await PontoOrdemTrabalhos.bulkCreate(pontos.map((descricao, i) => ({
+        reuniao_id: nova.id,
         numero: i + 1,
-        descricao: pontos[i]
-      });
-    }
+        descricao
+      })), { transaction, validate: true });
+
+      return nova;
+    });
 
     // Devolver reunião completa
     const resultado = await Reuniao.findByPk(reuniao.id, {
@@ -107,26 +112,31 @@ const actualizar = async (req, res, next) => {
       return res.status(404).json({ erro: 'Reunião não encontrada.' });
     }
 
+    // Editar os pontos apagaria as decisões já registadas em acta
+    if (reuniao.estado !== 'agendada') {
+      return res.status(400).json({ erro: 'Só é possível editar reuniões agendadas.' });
+    }
+
     const { titulo, data_reuniao, local, observacoes, pontos } = req.body;
 
-    await reuniao.update({
-      titulo: titulo || reuniao.titulo,
-      data_reuniao: data_reuniao || reuniao.data_reuniao,
-      local: local || reuniao.local,
-      observacoes: observacoes !== undefined ? observacoes : reuniao.observacoes
-    });
+    await sequelize.transaction(async (transaction) => {
+      await reuniao.update({
+        titulo: titulo || reuniao.titulo,
+        data_reuniao: data_reuniao || reuniao.data_reuniao,
+        local: local || reuniao.local,
+        observacoes: observacoes !== undefined ? observacoes : reuniao.observacoes
+      }, { transaction });
 
-    // Se enviou pontos, actualizar
-    if (pontos && pontos.length > 0) {
-      await PontoOrdemTrabalhos.destroy({ where: { reuniao_id: reuniao.id } });
-      for (let i = 0; i < pontos.length; i++) {
-        await PontoOrdemTrabalhos.create({
+      // Se enviou pontos, actualizar
+      if (pontos && pontos.length > 0) {
+        await PontoOrdemTrabalhos.destroy({ where: { reuniao_id: reuniao.id }, transaction });
+        await PontoOrdemTrabalhos.bulkCreate(pontos.map((ponto, i) => ({
           reuniao_id: reuniao.id,
           numero: i + 1,
-          descricao: typeof pontos[i] === 'string' ? pontos[i] : pontos[i].descricao
-        });
+          descricao: typeof ponto === 'string' ? ponto : ponto.descricao
+        })), { transaction, validate: true });
       }
-    }
+    });
 
     const resultado = await Reuniao.findByPk(reuniao.id, {
       include: [{ model: PontoOrdemTrabalhos, as: 'pontos' }],

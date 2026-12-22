@@ -148,7 +148,7 @@
       const condominios = await api.get('/condominios');
       const select = document.getElementById('select-condominio');
       select.innerHTML = '<option value="">Seleccione um condom\u00ednio</option>' +
-        condominios.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+        condominios.map(c => `<option value="${c.id}">${utils.esc(c.nome)}</option>`).join('');
       const saved = utils.getCondominioSelecionado();
       if (saved) { select.value = saved; carregarFracoes(); }
     }
@@ -170,13 +170,13 @@
         }
         tbody.innerHTML = data.fracoes.map(f => `
           <tr>
-            <td><strong>${f.designacao}</strong></td>
-            <td>${f.tipologia}</td>
+            <td><strong>${utils.esc(f.designacao)}</strong></td>
+            <td>${utils.esc(f.tipologia)}</td>
             <td>${f.area_m2 || '\u2014'}</td>
             <td>${f.permilagem}</td>
-            <td>${f.condomino ? f.condomino.nome : '<span class="text-muted">N\u00e3o atribu\u00eddo</span>'}</td>
+            <td>${f.condomino ? utils.esc(f.condomino.nome) : '<span class="text-muted">N\u00e3o atribu\u00eddo</span>'}</td>
             <td><div class="table-actions">
-              <button class="btn btn-outline btn-sm" onclick='editarFracao(${JSON.stringify(f)})'>Editar</button>
+              <button class="btn btn-outline btn-sm" onclick='editarFracao(${utils.esc(JSON.stringify(f))})'>Editar</button>
               <button class="btn btn-danger btn-sm" onclick="eliminarFracao(${f.id})">Eliminar</button>
             </div></td>
           </tr>
@@ -198,7 +198,7 @@
         const condominos = await api.get('/condominos');
         const select = document.getElementById('condomino_id');
         select.innerHTML = '<option value="">Sem propriet\u00e1rio atribu\u00eddo</option>' +
-          condominos.map(c => `<option value="${c.id}">${c.nome} (NIF: ${c.nif})</option>`).join('');
+          condominos.map(c => `<option value="${c.id}">${utils.esc(c.nome)} (NIF: ${utils.esc(c.nif)})</option>`).join('');
       } catch (e) {
         // Se não houver condóminos, mostrar apenas a opção vazia
         document.getElementById('condomino_id').innerHTML = '<option value="">Sem propriet\u00e1rio \u2014 crie um novo</option>';

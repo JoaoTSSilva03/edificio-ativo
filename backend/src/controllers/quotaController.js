@@ -1,4 +1,5 @@
-const { Quota, Fracao, Condominio, Condomino } = require('../models');
+const { sequelize, Quota, Fracao, Condominio, Condomino } = require('../models');
+const { podeVerCondominio } = require('../utils/acesso');
 const calcularQuota = require('../utils/calcularQuota');
 const { Op } = require('sequelize');
 
@@ -50,6 +51,17 @@ const listarPorCondominio = async (req, res, next) => {
 
 const listarPorFracao = async (req, res, next) => {
   try {
+    const fracao = await Fracao.findByPk(req.params.fracaoId);
+    const temAcesso = fracao && (req.utilizador.tipo === 'administrador'
+      ? await podeVerCondominio(req.utilizador, fracao.condominio_id)
+      : fracao.condomino_id === req.utilizador.id);
+
+    if (!temAcesso) {
+      return res.status(404).json({
+        erro: 'Fracção não encontrada.'
+      });
+    }
+
     const quotas = await Quota.findAll({
       where: { fracao_id: req.params.fracaoId },
       order: [['data_emissao', 'DESC']]
@@ -65,11 +77,13 @@ const listarPorFracao = async (req, res, next) => {
 
 const emitir = async (req, res, next) => {
   try {
-    const { mes, ano } = req.body;
+    const mes = Number(req.body.mes);
+    const ano = Number(req.body.ano);
 
-    if (!mes || !ano) {
+    if (!Number.isInteger(mes) || mes < 1 || mes > 12 ||
+        !Number.isInteger(ano) || ano < 2000 || ano > 2100) {
       return res.status(400).json({
-        erro: 'O mês e o ano são obrigatórios.'
+        erro: 'Indique um mês (1 a 12) e um ano válidos.'
       });
     }
 
@@ -107,38 +121,37 @@ const emitir = async (req, res, next) => {
     const fracaoIds = fracoes.map(f => f.id);
     const dataEmissao = `${ano}-${String(mes).padStart(2, '0')}-01`;
 
-    const quotasExistentes = await Quota.findOne({
-      where: {
-        fracao_id: { [Op.in]: fracaoIds },
-        data_emissao: dataEmissao
-      }
-    });
+    // Calcular data de vencimento (último dia do mês), em UTC para o fuso
+    // horário do servidor não a recuar um dia
+    const dataVencimentoStr = new Date(Date.UTC(ano, mes, 0)).toISOString().split('T')[0];
 
-    if (quotasExistentes) {
-      return res.status(409).json({
-        erro: `Já foram emitidas quotas para ${mes}/${ano} neste condomínio.`
+    // Tudo na mesma transacção: ou são emitidas todas as quotas ou nenhuma.
+    // O bloqueio do condomínio impede duas emissões em simultâneo.
+    const quotasCriadas = await sequelize.transaction(async (transaction) => {
+      await Condominio.findByPk(condominio.id, { transaction, lock: transaction.LOCK.UPDATE });
+
+      const quotaExistente = await Quota.findOne({
+        where: {
+          fracao_id: { [Op.in]: fracaoIds },
+          data_emissao: dataEmissao
+        },
+        transaction
       });
-    }
+      if (quotaExistente) return null;
 
-    // Calcular data de vencimento (último dia do mês)
-    const dataVencimento = new Date(ano, mes, 0);
-    const dataVencimentoStr = dataVencimento.toISOString().split('T')[0];
-
-    // Criar quotas para cada fracção
-    const quotasCriadas = [];
-
-    for (const fracao of fracoes) {
-      const valor = calcularQuota(condominio.valor_base_mensal, fracao.permilagem);
-
-      const quota = await Quota.create({
+      return Quota.bulkCreate(fracoes.map(fracao => ({
         fracao_id: fracao.id,
-        valor,
+        valor: calcularQuota(condominio.valor_base_mensal, fracao.permilagem),
         data_emissao: dataEmissao,
         data_vencimento: dataVencimentoStr,
         estado: 'pendente'
-      });
+      })), { transaction, validate: true });
+    });
 
-      quotasCriadas.push(quota);
+    if (!quotasCriadas) {
+      return res.status(409).json({
+        erro: `Já foram emitidas quotas para ${mes}/${ano} neste condomínio.`
+      });
     }
 
     res.status(201).json({

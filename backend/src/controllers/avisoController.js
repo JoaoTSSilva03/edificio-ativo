@@ -1,4 +1,5 @@
 const { Aviso, Condominio } = require('../models');
+const { podeVerCondominio } = require('../utils/acesso');
 
 // ─── Listar avisos de um condomínio ─────────────────────────────────────────
 
@@ -28,6 +29,12 @@ const listar = async (req, res, next) => {
       });
 
       return res.json(avisos);
+    }
+
+    if (!await podeVerCondominio(req.utilizador, condominioId)) {
+      return res.status(404).json({
+        erro: 'Condomínio não encontrado.'
+      });
     }
 
     // Se for condómino, mostrar apenas avisos visíveis

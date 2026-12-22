@@ -91,9 +91,9 @@
                 ${dados.fracoes.map(f => {
                   const pendentes = f.quotas ? f.quotas.filter(q => q.estado !== 'paga').length : 0;
                   return `<tr>
-                    <td><strong>${f.designacao}</strong></td>
-                    <td>${f.condominio ? f.condominio.nome : '\u2014'}</td>
-                    <td>${f.tipologia}</td>
+                    <td><strong>${utils.esc(f.designacao)}</strong></td>
+                    <td>${f.condominio ? utils.esc(f.condominio.nome) : '\u2014'}</td>
+                    <td>${utils.esc(f.tipologia)}</td>
                     <td>${f.permilagem}</td>
                     <td>${pendentes > 0 ? `<span class="badge badge-warning">${pendentes}</span>` : '<span class="badge badge-success">0</span>'}</td>
                   </tr>`;
@@ -121,9 +121,9 @@
         } else {
           containerAvisos.innerHTML = todosAvisos.slice(0, 3).map(a => `
             <div style="padding:var(--space-md) 0;border-bottom:1px solid var(--gray-100)">
-              <strong>${a.titulo}</strong>
+              <strong>${utils.esc(a.titulo)}</strong>
               <span class="text-muted" style="font-size:var(--font-size-xs);margin-left:var(--space-sm)">${utils.formatarData(a.data_publicacao)}</span>
-              <p style="margin-top:var(--space-xs);color:var(--gray-700)">${a.conteudo.substring(0, 200)}${a.conteudo.length > 200 ? '...' : ''}</p>
+              <p style="margin-top:var(--space-xs);color:var(--gray-700)">${utils.esc(a.conteudo.substring(0, 200))}${a.conteudo.length > 200 ? '...' : ''}</p>
             </div>
           `).join('');
         }

@@ -1,6 +1,9 @@
 // ─── Configuração ───────────────────────────────────────────────────────────
 
-const API_URL = 'http://localhost:5000/api';
+// Em desenvolvimento a API corre na porta 5000; publicado, no mesmo domínio
+const API_URL = ['localhost', '127.0.0.1'].includes(window.location.hostname)
+  ? 'http://localhost:5000/api'
+  : '/api';
 
 // ─── Classe de erro personalizada com campos ────────────────────────────────
 
@@ -40,7 +43,8 @@ async function apiRequest(endpoint, options = {}) {
 
     if (!response.ok) {
       // Se o token expirou, redirigir para login
-      if (response.status === 401) {
+      // (no próprio login, 401 significa credenciais erradas)
+      if (response.status === 401 && endpoint !== '/auth/login') {
         localStorage.removeItem('token');
         localStorage.removeItem('utilizador');
         window.location.href = '/login.html';

@@ -90,7 +90,7 @@
         // Preencher selector no modal
         const select = document.getElementById('condominio_id');
         select.innerHTML = '<option value="">Seleccione o condom\u00ednio</option>' +
-          meusCondominios.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+          meusCondominios.map(c => `<option value="${c.id}">${utils.esc(c.nome)}</option>`).join('');
 
         // Obter ocorrências
         const ocorrencias = await api.get('/ocorrencias/minhas');
@@ -102,12 +102,12 @@
         }
 
         tbody.innerHTML = ocorrencias.map(o => `<tr>
-          <td><strong>${o.titulo}</strong></td>
-          <td>${o.condominio?.nome || condominiosMap[o.condominio_id] || '\u2014'}</td>
+          <td><strong>${utils.esc(o.titulo)}</strong></td>
+          <td>${utils.esc(o.condominio?.nome) || utils.esc(condominiosMap[o.condominio_id]) || '\u2014'}</td>
           <td>${utils.badgePrioridade(o.prioridade)}</td>
           <td>${utils.badgeEstadoOcorrencia(o.estado)}</td>
           <td>${utils.formatarData(o.created_at)}</td>
-          <td><button class="btn btn-outline btn-sm" onclick='verDetalhe(${JSON.stringify(o)})'>Ver</button></td>
+          <td><button class="btn btn-outline btn-sm" onclick='verDetalhe(${utils.esc(JSON.stringify(o))})'>Ver</button></td>
         </tr>`).join('');
 
       } catch (e) { utils.showToast(e.message, 'error'); }
@@ -125,13 +125,13 @@
     function verDetalhe(o) {
       document.getElementById('detalhe-titulo').textContent = o.titulo;
       document.getElementById('detalhe-corpo').innerHTML = `
-        <p><strong>Condom&iacute;nio:</strong> ${o.condominio?.nome || '\u2014'}</p>
+        <p><strong>Condom&iacute;nio:</strong> ${utils.esc(o.condominio?.nome) || '\u2014'}</p>
         <p><strong>Prioridade:</strong> ${utils.badgePrioridade(o.prioridade)}</p>
         <p><strong>Estado:</strong> ${utils.badgeEstadoOcorrencia(o.estado)}</p>
         <p><strong>Reportada em:</strong> ${utils.formatarData(o.created_at)}</p>
         ${o.updated_at !== o.created_at ? `<p><strong>&Uacute;ltima actualiza&ccedil;&atilde;o:</strong> ${utils.formatarData(o.updated_at)}</p>` : ''}
         <hr style="margin:var(--space-md) 0;border:none;border-top:1px solid var(--gray-200)">
-        <p style="white-space:pre-wrap">${o.descricao}</p>
+        <p style="white-space:pre-wrap">${utils.esc(o.descricao)}</p>
       `;
       utils.openModal('modal-detalhe');
     }

@@ -7,6 +7,15 @@ const Condomino = sequelize.define('Condomino', {
     primaryKey: true,
     autoIncrement: true
   },
+  // Administrador que registou o condómino
+  administrador_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references: {
+      model: 'administradores',
+      key: 'id'
+    }
+  },
   nome: {
     type: DataTypes.STRING(255),
     allowNull: false,

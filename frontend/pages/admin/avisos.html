@@ -57,7 +57,7 @@
     async function init() {
       const conds = await api.get('/condominios');
       const sel = document.getElementById('select-condominio');
-      sel.innerHTML = '<option value="">Seleccione</option>' + conds.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+      sel.innerHTML = '<option value="">Seleccione</option>' + conds.map(c => `<option value="${c.id}">${utils.esc(c.nome)}</option>`).join('');
       const saved = utils.getCondominioSelecionado();
       if (saved) { sel.value = saved; carregar(); }
     }
@@ -75,16 +75,16 @@
           <div class="card" style="margin-bottom:var(--space-md)">
             <div class="card-header">
               <div>
-                <h3>${a.titulo}</h3>
+                <h3>${utils.esc(a.titulo)}</h3>
                 <span class="text-muted" style="font-size:var(--font-size-sm)">${utils.formatarData(a.data_publicacao)}</span>
               </div>
               <div class="flex items-center gap-1">
                 ${a.visivel ? '<span class="badge badge-success">Publicado</span>' : '<span class="badge badge-secondary">Rascunho</span>'}
-                <button class="btn btn-outline btn-sm" onclick='editarAviso(${JSON.stringify(a)})'>Editar</button>
+                <button class="btn btn-outline btn-sm" onclick='editarAviso(${utils.esc(JSON.stringify(a))})'>Editar</button>
                 <button class="btn btn-danger btn-sm" onclick="eliminar(${a.id})">Eliminar</button>
               </div>
             </div>
-            <div class="card-body"><p>${a.conteudo}</p></div>
+            <div class="card-body"><p>${utils.esc(a.conteudo)}</p></div>
           </div>
         `).join('');
       } catch (e) { utils.showToast(e.message, 'error'); }

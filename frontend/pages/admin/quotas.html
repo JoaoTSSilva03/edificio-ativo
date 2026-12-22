@@ -101,7 +101,7 @@
       const condominios = await api.get('/condominios');
       const select = document.getElementById('select-condominio');
       select.innerHTML = '<option value="">Seleccione um condom\u00ednio</option>' +
-        condominios.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+        condominios.map(c => `<option value="${c.id}">${utils.esc(c.nome)}</option>`).join('');
       const saved = utils.getCondominioSelecionado();
       if (saved) { select.value = saved; carregarQuotas(); }
     }
@@ -118,7 +118,7 @@
         // Preencher filtro de fracções
         const fracoes = [...new Set(todasQuotas.map(q => q.fracao?.designacao).filter(Boolean))];
         document.getElementById('filtro-fracao').innerHTML = '<option value="">Todas</option>' +
-          fracoes.map(f => `<option value="${f}">${f}</option>`).join('');
+          fracoes.map(f => `<option value="${utils.esc(f)}">${utils.esc(f)}</option>`).join('');
 
         filtrar();
       } catch (e) { utils.showToast(e.message, 'error'); }
@@ -161,8 +161,8 @@
         return;
       }
       tbody.innerHTML = quotas.map(q => `<tr>
-        <td>${q.fracao?.designacao || '\u2014'}</td>
-        <td>${q.fracao?.condomino?.nome || '<span class="text-muted">N/A</span>'}</td>
+        <td>${utils.esc(q.fracao?.designacao) || '\u2014'}</td>
+        <td>${utils.esc(q.fracao?.condomino?.nome) || '<span class="text-muted">N/A</span>'}</td>
         <td><strong>${utils.formatarMoeda(q.valor)}</strong></td>
         <td>${utils.formatarData(q.data_emissao)}</td>
         <td>${utils.formatarData(q.data_vencimento)}</td>

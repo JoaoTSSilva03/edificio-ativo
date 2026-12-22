@@ -52,11 +52,18 @@ const errorHandler = (erro, req, res, next) => {
     });
   }
 
-  // Erro genérico
-  res.status(erro.statusCode || 500).json({
-    erro: erro.message || 'Erro interno do servidor.',
-    campos: { geral: erro.message || 'Ocorreu um erro inesperado.' }
-  });
+  // Erros de upload (ex: ficheiro demasiado grande)
+  if (erro.name === 'MulterError') {
+    const mensagem = erro.code === 'LIMIT_FILE_SIZE'
+      ? 'O ficheiro não pode ter mais de 5 MB.'
+      : 'Erro no envio do ficheiro.';
+    return res.status(400).json({ erro: mensagem, campos: { geral: mensagem } });
+  }
+
+  // Erro genérico: os detalhes internos ficam só no log do servidor
+  const status = erro.statusCode || 500;
+  const mensagem = status < 500 ? erro.message : 'Erro interno do servidor.';
+  res.status(status).json({ erro: mensagem, campos: { geral: mensagem } });
 };
 
 module.exports = errorHandler;

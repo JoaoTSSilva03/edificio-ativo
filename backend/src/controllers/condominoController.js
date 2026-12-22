@@ -1,32 +1,21 @@
 const bcrypt = require('bcryptjs');
-const { Condomino, Fracao, Condominio } = require('../models');
+const { Administrador, Condomino, Fracao, Condominio } = require('../models');
 const { Op } = require('sequelize');
+const { filtroCondominosVisiveis } = require('../utils/acesso');
 
 // ─── Listar condóminos ──────────────────────────────────────────────────────
 
 const listar = async (req, res, next) => {
   try {
-    // Obter todos os condóminos que estão associados aos condomínios deste admin
-    // INCLUI condóminos sem fracção atribuída (criados pelo admin)
+    // Condóminos registados por este admin ou com fracções nos seus condomínios
     const condominios = await Condominio.findAll({
       where: { administrador_id: req.utilizador.id },
       attributes: ['id']
     });
     const condominioIds = condominios.map(c => c.id);
 
-    // Obter condóminos que têm fracções nos condomínios do admin
-    const fracoesComCondomino = await Fracao.findAll({
-      where: {
-        condominio_id: { [Op.in]: condominioIds },
-        condomino_id: { [Op.not]: null }
-      },
-      attributes: ['condomino_id']
-    });
-    const condominoIdsComFracao = [...new Set(fracoesComCondomino.map(f => f.condomino_id))];
-
-    // Obter TODOS os condóminos (os que têm fracção + os que ainda não têm)
-    // Isto inclui condóminos recém-criados que ainda não foram associados
     const condominos = await Condomino.findAll({
+      where: await filtroCondominosVisiveis(req.utilizador.id),
       attributes: { exclude: ['password_hash'] },
       include: [{
         model: Fracao,
@@ -43,16 +32,7 @@ const listar = async (req, res, next) => {
       order: [['nome', 'ASC']]
     });
 
-    // Filtrar: mostrar condóminos que têm fracções neste admin OU que não têm fracções nenhumas
-    // (os que não têm fracções foram provavelmente criados por este admin e ainda não associados)
-    const resultado = condominos.filter(c => {
-      const temFracaoNesteAdmin = c.fracoes && c.fracoes.length > 0;
-      const naoTemFracaoNenhuma = !c.fracoes || c.fracoes.length === 0;
-      // Verificar se tem fracções noutros admins
-      return temFracaoNesteAdmin || naoTemFracaoNenhuma;
-    });
-
-    res.json(resultado);
+    res.json(condominos);
   } catch (erro) {
     next(erro);
   }
@@ -78,7 +58,8 @@ const criar = async (req, res, next) => {
 
     // Verificar se o email já existe
     const existente = await Condomino.findOne({ where: { email } });
-    if (existente) {
+    const adminExistente = await Administrador.findOne({ where: { email } });
+    if (existente || adminExistente) {
       return res.status(409).json({
         erro: 'Este email já está registado.'
       });
@@ -88,6 +69,7 @@ const criar = async (req, res, next) => {
     const password_hash = await bcrypt.hash(password, salt);
 
     const condomino = await Condomino.create({
+      administrador_id: req.utilizador.id,
       nome,
       email,
       password_hash,
@@ -112,7 +94,9 @@ const criar = async (req, res, next) => {
 
 const actualizar = async (req, res, next) => {
   try {
-    const condomino = await Condomino.findByPk(req.params.id);
+    const condomino = await Condomino.findOne({
+      where: { id: req.params.id, administrador_id: req.utilizador.id }
+    });
 
     if (!condomino) {
       return res.status(404).json({
@@ -121,6 +105,13 @@ const actualizar = async (req, res, next) => {
     }
 
     const { nome, email, telefone, nif } = req.body;
+
+    // O login procura primeiro nos administradores: o email não pode repetir-se
+    if (email && await Administrador.findOne({ where: { email } })) {
+      return res.status(409).json({
+        erro: 'Este email já está registado.'
+      });
+    }
 
     await condomino.update({
       nome: nome || condomino.nome,
@@ -145,7 +136,9 @@ const actualizar = async (req, res, next) => {
 
 const eliminar = async (req, res, next) => {
   try {
-    const condomino = await Condomino.findByPk(req.params.id);
+    const condomino = await Condomino.findOne({
+      where: { id: req.params.id, administrador_id: req.utilizador.id }
+    });
 
     if (!condomino) {
       return res.status(404).json({

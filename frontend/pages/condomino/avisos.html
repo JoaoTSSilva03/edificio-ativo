@@ -59,12 +59,12 @@
           <div class="card" style="margin-bottom:var(--space-md)">
             <div class="card-header">
               <div>
-                <h3>${a.titulo}</h3>
-                <span class="text-muted" style="font-size:var(--font-size-sm)">${utils.formatarData(a.data_publicacao)} ${a.condominio_nome ? ' \u2014 ' + a.condominio_nome : ''}</span>
+                <h3>${utils.esc(a.titulo)}</h3>
+                <span class="text-muted" style="font-size:var(--font-size-sm)">${utils.formatarData(a.data_publicacao)} ${a.condominio_nome ? ' \u2014 ' + utils.esc(a.condominio_nome) : ''}</span>
               </div>
             </div>
             <div class="card-body">
-              <p style="white-space:pre-wrap">${a.conteudo}</p>
+              <p style="white-space:pre-wrap">${utils.esc(a.conteudo)}</p>
             </div>
           </div>
         `).join('');

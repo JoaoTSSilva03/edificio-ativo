@@ -6,6 +6,7 @@ const {
 } = require('../controllers/reuniaoController');
 const auth = require('../middlewares/auth');
 const adminOnly = require('../middlewares/adminOnly');
+const condominoOnly = require('../middlewares/condominoOnly');
 
 // GET /api/reunioes/condominio/:condominioId - Listar reuniões (admin e condómino)
 router.get('/condominio/:condominioId', auth, listarPorCondominio);
@@ -29,6 +30,6 @@ router.put('/:id/estado', auth, adminOnly, alterarEstado);
 router.delete('/:id', auth, adminOnly, eliminar);
 
 // POST /api/reunioes/:id/presenca - Confirmar/retirar presença (condómino)
-router.post('/:id/presenca', auth, confirmarPresenca);
+router.post('/:id/presenca', auth, condominoOnly, confirmarPresenca);
 
 module.exports = router;

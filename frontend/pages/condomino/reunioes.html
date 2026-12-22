@@ -99,8 +99,8 @@
         <div class="card" style="margin-bottom:var(--space-md)">
           <div class="card-header">
             <div>
-              <h3>${r.titulo}</h3>
-              <span class="text-muted" style="font-size:var(--font-size-sm)">${r.condominio_nome} \u2022 ${dataStr} \u2022 ${r.local}</span>
+              <h3>${utils.esc(r.titulo)}</h3>
+              <span class="text-muted" style="font-size:var(--font-size-sm)">${utils.esc(r.condominio_nome)} \u2022 ${dataStr} \u2022 ${utils.esc(r.local)}</span>
             </div>
             <div class="flex items-center gap-1">
               ${estadoBadge}
@@ -109,13 +109,13 @@
             </div>
           </div>
           <div class="card-body">
-            ${r.observacoes ? `<p class="text-muted" style="margin-bottom:var(--space-md);font-size:var(--font-size-sm)">${r.observacoes}</p>` : ''}
+            ${r.observacoes ? `<p class="text-muted" style="margin-bottom:var(--space-md);font-size:var(--font-size-sm)">${utils.esc(r.observacoes)}</p>` : ''}
             <strong style="font-size:var(--font-size-sm)">Ordem de trabalhos:</strong>
             <ol style="margin:var(--space-sm) 0 0 var(--space-lg);font-size:var(--font-size-sm)">
               ${r.pontos.map(p => `
                 <li style="margin-bottom:var(--space-sm)">
-                  ${p.descricao}
-                  ${p.decisao ? `<br><span style="color:var(--success)"><strong>Decis\u00e3o:</strong> ${p.decisao}</span>` : ''}
+                  ${utils.esc(p.descricao)}
+                  ${p.decisao ? `<br><span style="color:var(--success)"><strong>Decis\u00e3o:</strong> ${utils.esc(p.decisao)}</span>` : ''}
                 </li>
               `).join('')}
             </ol>
